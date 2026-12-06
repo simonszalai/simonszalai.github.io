@@ -1,45 +1,48 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Seltner / Szeltner / Söldner one-name family tree</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#f4f1ea">
+<title>Szeltner · Seltner — family tree</title>
+<script>try{var t=localStorage.getItem('st-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="stylesheet" href="assets/style.css">
 </head><body>
-<header>
- <button id="bMenu" title="Filters, clusters and legend">☰</button>
- <h1>Seltner one-name tree<small>Szeltner · Söldner · Söllner · Selner · Zöllner</small></h1>
- <input id="q" type="search" placeholder="Search name, variant or place…" autocomplete="off" autocapitalize="off" spellcheck="false">
- <button id="bDirect" title="Highlight Simon's direct line and zoom to it">Direct line</button>
- <button id="bFit" title="Zoom out to the whole tree">Fit</button>
+<div id="viewport"><div id="world"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg><div id="cards"></div></div></div>
+<div id="ruler"></div>
+<div id="rlabels"></div>
+<header class="glass">
+ <div class="brand"><b>Szeltner · Seltner</b><span id="sub">one-name family tree</span></div>
+ <div class="search">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <input id="q" type="search" placeholder="Search names, spellings, places" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+  <kbd>/</kbd>
+ </div>
+ <button class="btn accent" id="bDirect" title="Simon's direct line"><span class="dot"></span><span class="lbl">Simon's line</span></button>
+ <button class="btn icon" id="bFit" title="Fit all (Shift+1)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+ <button class="btn icon" id="bLegend" title="Legend"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+ <button class="btn icon" id="bTheme" title="Light / dark"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
 </header>
-<div id="results"></div>
-<aside id="drawer">
- <h2>Legend</h2>
- <div class="lg"><svg width="46" height="10"><line x1="0" y1="5" x2="46" y2="5" stroke="#222" stroke-width="2"/></svg><span><b>Proven</b> – a record states it</span></div>
- <div class="lg"><svg width="46" height="10"><line x1="0" y1="5" x2="46" y2="5" stroke="#1f5fbf" stroke-width="2"/></svg><span><b>Probable</b> – strong indirect evidence</span></div>
- <div class="lg"><svg width="46" height="10"><line x1="0" y1="5" x2="46" y2="5" stroke="#c0392b" stroke-width="2" stroke-dasharray="6 4"/></svg><span><b>Possible</b> – hypothesis (place, time, name); reason on the line</span></div>
- <div class="lg"><svg width="46" height="10"><line x1="0" y1="5" x2="46" y2="5" stroke="#b71c1c" stroke-width="4"/></svg><span>Simon's direct line</span></div>
- <div class="lg"><svg width="46" height="22"><rect x="2" y="2" width="42" height="18" rx="4" fill="#ffd54f" stroke="#b71c1c" stroke-width="2.5"/></svg><span>Direct-line person</span></div>
- <div class="lg"><svg width="46" height="22"><rect x="2" y="2" width="42" height="18" rx="4" fill="#fff9c4" stroke="#b71c1c" stroke-width="2" stroke-dasharray="4 3"/></svg><span>Candidate ancestor (identity unproven)</span></div>
- <div class="lg"><svg width="46" height="22"><rect x="2" y="2" width="42" height="18" rx="4" fill="#fff" stroke="#1565c0" stroke-width="2"/></svg><span>Man</span></div>
- <div class="lg"><svg width="46" height="22"><rect x="2" y="2" width="42" height="18" rx="4" fill="#fff" stroke="#c2185b" stroke-width="2"/></svg><span>Woman</span></div>
- <div class="lg"><svg width="46" height="22"><rect x="2" y="2" width="42" height="18" rx="4" fill="#eee" stroke="#888" stroke-width="2"/></svg><span>Possibly living – name only</span></div>
- <div class="lg"><svg width="46" height="22"><circle cx="23" cy="11" r="4" fill="#555"/></svg><span>Marriage / family junction</span></div>
- <h2>Show</h2>
- <div class="cl"><input type="checkbox" id="tPoss" checked><label for="tPoss">Possible links (dashed)</label></div>
- <div class="cl"><input type="checkbox" id="tLbl" checked><label for="tLbl">Reasons on dashed lines (when zoomed in)</label></div>
- <h2>Regions / clusters</h2>
- <div style="margin-bottom:6px"><button id="bAll">Show all</button> <button id="bNone">Hide all</button> <button id="bCollapse">Collapse all</button></div>
- <div id="clist"></div>
- <h2>About</h2>
- <div id="about" style="color:#555;line-height:1.4"></div>
-</aside>
-<div id="panel"><button class="x" id="pClose" aria-label="Close">✕</button><div id="pBody"></div></div>
-<div id="cy"></div>
-<div id="hint">Drag to pan · scroll or pinch to zoom · tap a person for details</div>
-<div id="tip"></div>
-<script src="assets/cytoscape.min.js"></script>
+<div id="results" class="glass"></div>
+<div id="legend" class="glass">
+ <h5>Reading the tree</h5>
+ <div class="row"><svg width="40" height="10"><path d="M2 5H38" stroke="var(--line)" stroke-width="2.5"/></svg>Proven — a record states it</div>
+ <div class="row"><svg width="40" height="10"><path d="M2 5H38" stroke="var(--line-prob)" stroke-width="2.5"/></svg>Probable — strong indirect evidence</div>
+ <div class="row"><svg width="40" height="10"><path d="M2 5H38" stroke="var(--line-poss)" stroke-width="2.5" stroke-dasharray="6 6"/></svg>Possible parent link</div>
+ <div class="row"><svg width="40" height="14"><path d="M2 12C12 0 28 0 38 12" fill="none" stroke="var(--line-poss)" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/></svg>Hypothesis between trees (tap the ? for the reason)</div>
+ <div class="row"><svg width="40" height="10"><path d="M2 5H38" stroke="var(--accent)" stroke-width="4"/></svg>Simon's direct line</div>
+ <div class="row"><svg width="40" height="18"><rect x="2" y="2" width="36" height="14" rx="5" fill="var(--card)" stroke="var(--accent)" stroke-dasharray="3 3"/></svg>Candidate ancestor, identity unproven</div>
+ <div class="row"><svg width="40" height="18"><rect x="16" y="3" width="3" height="12" rx="1.5" fill="var(--male)"/><rect x="23" y="3" width="3" height="12" rx="1.5" fill="var(--female)"/></svg>Man · woman</div>
+ <div class="row"><svg width="40" height="18"><rect x="2" y="2" width="36" height="14" rx="5" fill="var(--priv)"/></svg>Possibly living — name only</div>
+ <h5 style="margin-top:12px">Navigate</h5>
+ <div style="line-height:1.55">Trackpad: two-finger scroll pans, pinch zooms · Mouse: drag pans, wheel zooms · <b>Shift+1</b> fit all · <b>F</b> fit selection · <b>+ / −</b> zoom · <b>/</b> search</div>
+ <div id="about" style="margin-top:10px;color:var(--mute);line-height:1.45"></div>
+</div>
+<aside id="panel" class="glass"><button class="btn icon close" id="pClose" aria-label="Close">✕</button><div id="pBody"></div></aside>
+<div id="zoom" class="glass"><button id="zOut" aria-label="Zoom out">−</button><span id="zPct">100%</span><button id="zIn" aria-label="Zoom in">+</button></div>
+<div id="mini" class="glass"><canvas id="miniC"></canvas></div>
+<div id="tip" class="glass"></div>
+<div id="hint" class="glass">Scroll or drag to pan · pinch or ⌘/Ctrl-scroll to zoom · tap a person</div>
 <script src="assets/data.js"></script>
 <script src="assets/app.js"></script>
 </body></html>

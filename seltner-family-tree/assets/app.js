@@ -1,339 +1,496 @@
 (function(){
 'use strict';
-var T = window.TREE;
-var $ = function(id){return document.getElementById(id);};
-var P = {}, F = {}, CL = {};
-T.p.forEach(function(p){P[p.id]=p;});
-T.f.forEach(function(f){F[f.id]=f;});
-T.cl.forEach(function(c){CL[c.code]=c;});
-var GC = {proven:'#222222', probable:'#1f5fbf', possible:'#c0392b'};
-var parentsOf = {}, famsOf = {}, linksOf = {};
+var T = window.TREE, L = T.layout;
+var $ = function(id){ return document.getElementById(id); };
+var W = L.card[0], H = L.card[1];
+var P = {}, CL = {}, parentsOf = {}, famsOf = {}, linksOf = {};
+T.p.forEach(function(p){ P[p.id] = p; });
+T.cl.forEach(function(c){ CL[c.code] = c; });
 T.f.forEach(function(f){
-  [f.h,f.w].forEach(function(x){ if(x){(famsOf[x]=famsOf[x]||[]).push(f);} });
-  f.k.forEach(function(k){(parentsOf[k[0]]=parentsOf[k[0]]||[]).push({f:f,g:k[1],why:k[2]});});
+  [f.h, f.w].forEach(function(x){ if(x) (famsOf[x] = famsOf[x] || []).push(f); });
+  f.k.forEach(function(k){ (parentsOf[k[0]] = parentsOf[k[0]] || []).push({f:f, g:k[1], why:k[2]}); });
 });
-T.l.forEach(function(l,i){ l.i=i; (linksOf[l.a]=linksOf[l.a]||[]).push(l); (linksOf[l.b]=linksOf[l.b]||[]).push(l); });
+T.l.forEach(function(l, i){ l.i = i; (linksOf[l.a] = linksOf[l.a] || []).push(l); (linksOf[l.b] = linksOf[l.b] || []).push(l); });
 
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-// accent-insensitive, spelling-tolerant folding (ö/oe, ü/ue, ä/ae, ß/ss, doubled consonants, ph/f, y/i, th/t, sz/s, tz/z, ck/k)
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function fold(s){
-  s = String(s||'').toLowerCase().replace(/ß/g,'ss').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ä/g,'a').replace(/ő/g,'o').replace(/ű/g,'u');
+  s = String(s || '').toLowerCase().replace(/ß/g,'ss').replace(/[öő]/g,'o').replace(/[üű]/g,'u').replace(/ä/g,'a');
   s = s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   s = s.replace(/oe/g,'o').replace(/ue/g,'u').replace(/ae/g,'a').replace(/ph/g,'f').replace(/y/g,'i').replace(/th/g,'t').replace(/ck/g,'k').replace(/tz/g,'z').replace(/sz/g,'s').replace(/([a-z])\1+/g,'$1');
   return s.replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
 }
-var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtEv(ev){
   if(!ev) return '';
   var i = ev.indexOf('@'), d = ev, pl = '';
-  if(i>=0){ d = ev.slice(0,i).trim(); pl = ev.slice(i+1).trim(); }
+  if(i >= 0){ d = ev.slice(0, i).trim(); pl = ev.slice(i + 1).trim(); }
   var m = /^(c\.|bef\.|aft\.)?(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?(.*)$/.exec(d);
-  if(m){
-    var out = (m[1]?m[1]+' ':'') + (m[4]?parseInt(m[4],10)+' ':'') + (m[3]?MON[parseInt(m[3],10)-1]+' ':'') + m[2] + (m[5]||'');
-    d = out;
-  }
-  return esc(d) + (pl ? ' <span style="color:#555">· ' + esc(pl) + '</span>' : '');
+  if(m) d = (m[1] ? m[1] + ' ' : '') + (m[4] ? parseInt(m[4], 10) + ' ' : '') + (m[3] ? MON[parseInt(m[3], 10) - 1] + ' ' : '') + m[2] + (m[5] || '');
+  return esc(d) + (pl ? '<div class="place">' + esc(pl) + '</div>' : '');
 }
-function yr(ev){ var m=/(1[5-9]\d\d|20\d\d)/.exec(ev||''); return m?m[1]:''; }
+function yr(ev){ var m = /(1[5-9]\d\d|20\d\d)/.exec(ev || ''); return m ? m[1] : ''; }
 function years(p){
-  if(p.red) return 'name only';
-  var b = yr(p.b)||yr(p.bp), d = yr(p.d)||yr(p.bu), pre = (!p.b && p.bp)?'bp. ':'';
-  if(b && d) return pre+b+' – '+d;
-  if(b) return (pre||'b. ')+b;
-  if(d) return 'd. '+d;
+  if(p.red) return 'Private';
+  var b = yr(p.b) || yr(p.bp), d = yr(p.d) || yr(p.bu), pre = (!p.b && p.bp) ? 'bp. ' : '';
+  if(b && d) return pre + b + ' – ' + d;
+  if(b) return (pre || 'b. ') + b;
+  if(d) return 'd. ' + d;
   return '';
 }
-function shortName(n,k){ return n.length>k ? n.slice(0,k-1)+'…' : n; }
 
-// ---------- elements ----------
-var els = [];
-T.cl.forEach(function(c){
-  els.push({group:'nodes', data:{id:'cl_'+c.code, kind:'cluster', code:c.code, label:c.label+'  ('+c.n+')', color:c.color}});
-  els.push({group:'nodes', classes:'sum hide', data:{id:'cs_'+c.code, kind:'summary', code:c.code, label:c.label+'\n'+c.n+' people – tap to expand', color:c.color},
-            position:{x:(c.bb[0]+c.bb[2])/2, y:(c.bb[1]+c.bb[3])/2}});
+// ---------------------------------------------------------------- build the world
+var world = $('world'), svg = $('svg'), cardsEl = $('cards'), vp = $('viewport');
+var B = L.bounds; // [x0,y0,x1,y1]
+svg.setAttribute('viewBox', B[0] + ' ' + B[1] + ' ' + (B[2] - B[0]) + ' ' + (B[3] - B[1]));
+svg.style.left = B[0] + 'px'; svg.style.top = B[1] + 'px';
+svg.setAttribute('width', B[2] - B[0]); svg.setAttribute('height', B[3] - B[1]);
+var NS = 'http://www.w3.org/2000/svg';
+function sv(tag, attrs, parent){ var e = document.createElementNS(NS, tag); for(var k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; }
+var gReg = sv('g', {}), gGuide = sv('g', {}), gEdge = sv('g', {}), gDl = sv('g', {}), gX = sv('g', {}), gXm = sv('g', {});
+var PADX = 70, PADT = 120, PADB = 60;
+L.regions.forEach(function(r){
+  var b = r.box, x = b[0] - PADX, y = b[1] - PADT, w = b[2] - b[0] + 2 * PADX, h = b[3] - b[1] + PADT + PADB;
+  r.rect = [x, y, x + w, y + h];
+  sv('rect', {x:x, y:y, width:w, height:h, rx:44, class:'reg' + (r.code === 'MAIN' ? ' main' : '')}, gReg);
+  var t = sv('text', {x:x + 40, y:y + 64, class:'rtitle'}, gReg); t.textContent = r.title;
+  var s = sv('text', {x:x + 40, y:y + 92, class:'rsub'}, gReg); s.textContent = r.n + (r.n === 1 ? ' person' : ' people') + (r.sub ? ' · ' + r.sub : '');
 });
+L.shelves.forEach(function(sh){
+  L.ruler.forEach(function(rr){ if(rr.shelf !== L.shelves.indexOf(sh)) return; sv('line', {x1:sh.box[0] - 200, x2:sh.box[2] + 200, y1:rr.y, y2:rr.y, class:'guide'}, gGuide); });
+});
+var edgesOf = {};
+L.paths.forEach(function(e){
+  var el;
+  if(e.ring) el = sv('circle', {cx:e.ring[0], cy:e.ring[1], r:5.5, class:'ring ' + e.g + (e.dl ? ' dl' : '')}, e.dl ? gDl : gEdge);
+  else el = sv('path', {d:e.d, class:'e ' + e.g + ' ' + e.t + (e.dl ? ' dl' : '')}, e.dl ? gDl : gEdge);
+  e.el = el;
+  e.p.forEach(function(id){ if(id) (edgesOf[id] = edgesOf[id] || []).push(el); });
+});
+L.xlinks.forEach(function(x){
+  var l = T.l[x.i];
+  var path = sv('path', {d:x.d, class:'x'}, gX);
+  var hit = sv('path', {d:x.d, class:'xhit'}, gX);
+  var g = sv('g', {class:'xm', transform:'translate(' + x.mid[0] + ' ' + x.mid[1] + ')'}, gXm);
+  sv('circle', {r:13}, g); var tx = sv('text', {}, g); tx.textContent = '?';
+  [hit, g].forEach(function(el){
+    el.addEventListener('pointerenter', function(ev){ path.classList.add('hl'); showTip(l.grade + ' · ' + kindText(l, l.a) + ' — ' + l.reason, ev); });
+    el.addEventListener('pointerleave', function(){ path.classList.remove('hl'); hideTip(); });
+    el.addEventListener('click', function(ev){ ev.stopPropagation(); if(!moved) showLink(x.i); });
+  });
+  (edgesOf[l.a] = edgesOf[l.a] || []).push(path); (edgesOf[l.b] = edgesOf[l.b] || []).push(path);
+});
+var cardEl = {};
+var frag = document.createDocumentFragment();
 T.p.forEach(function(p){
-  var cls = 'person ' + (p.sx==='F'?'f ':(p.sx==='M'?'m ':'')) + (p.dir?'dl ':'') + (p.cand?'cand ':'') + (p.red?'red ':'');
-  els.push({group:'nodes', classes:cls, data:{id:p.id, kind:'person', parent:'cl_'+p.cl, label:shortName(p.n,30)+'\n'+years(p), full:p.n}, position:{x:p.x,y:p.y}});
+  var d = document.createElement('div');
+  d.className = 'card ' + (p.sx === 'M' ? 'm' : p.sx === 'F' ? 'f' : 'u') + (p.dir ? ' dl' : '') + (p.cand ? ' cand' : '') + (p.red ? ' red' : '');
+  d.style.left = (p.x - W / 2) + 'px'; d.style.top = (p.y - H / 2) + 'px';
+  d.dataset.id = p.id;
+  var badge = p.pg ? '<span class="bdg ' + p.pg + '">' + p.pg + '</span>' : (p.cand ? '<span class="bdg possible">candidate</span>' : '');
+  d.innerHTML = '<div class="nm">' + esc(p.n) + '</div><div class="yr">' + esc(years(p)) + '</div><div class="pl">' + esc(p.red ? '' : (p.place || '')) + '</div>' + badge;
+  d.title = p.n;
+  cardEl[p.id] = d; frag.appendChild(d);
 });
-T.f.forEach(function(f){
-  var anchor = f.h||f.w;
-  var m = f.m && !f.mr ? f.m.split('@')[0].trim() : '';
-  els.push({group:'nodes', classes:'fam', data:{id:f.id, kind:'fam', parent:'cl_'+P[anchor].cl, label:(m&&yr(m))?('m. '+yr(m)):''}, position:{x:f.x,y:f.y}});
-  [f.h,f.w].forEach(function(x){
-    if(!x) return;
-    var g = (f.h&&f.w)?f.mg:'proven';
-    var dl = P[x].dir && f.k.some(function(k){return P[k[0]].dir;});
-    els.push({group:'edges', classes:'ms '+g+(dl?' dl':''), data:{id:'s_'+f.id+'_'+x, source:x, target:f.id, grade:g, etype:'spouse'}});
-  });
-  f.k.forEach(function(k){
-    var dl = P[k[0]].dir && ((f.h&&P[f.h].dir)||(f.w&&P[f.w].dir));
-    var lab = (k[1]==='possible' && k[2]) ? 'possible: '+k[2] : '';
-    els.push({group:'edges', classes:'pc '+k[1]+(dl?' dl':''), data:{id:'c_'+f.id+'_'+k[0], source:f.id, target:k[0], grade:k[1], why:k[2], etype:'child', lab:lab}});
-  });
-});
-T.l.forEach(function(l){
-  var lab = l.grade+' '+l.kind+': '+l.reason;
-  els.push({group:'edges', classes:'xl '+l.grade, data:{id:'x_'+l.i, source:l.a, target:l.b, grade:l.grade, kind:l.kind, why:l.reason, etype:'link', lab:lab, li:l.i}});
-});
+cardsEl.appendChild(frag);
 
-var cy = cytoscape({
-  container:$('cy'), elements:els, layout:{name:'preset'},
-  minZoom:0.015, maxZoom:2.5, wheelSensitivity:0.25, selectionType:'single', boxSelectionEnabled:false, pixelRatio:'auto',
-  hideEdgesOnViewport:false, textureOnViewport:false,
-  style:[
-   {selector:'node.person',style:{shape:'round-rectangle',width:172,height:46,'background-color':'#fff','border-width':2,'border-color':'#777',
-     label:'data(label)','text-wrap':'wrap','text-max-width':160,'font-size':13,'line-height':1.15,'text-valign':'center','text-halign':'center','color':'#1d1d1f','min-zoomed-font-size':5}},
-   {selector:'node.person.m',style:{'border-color':'#1565c0'}},
-   {selector:'node.person.f',style:{'border-color':'#c2185b'}},
-   {selector:'node.person.red',style:{'background-color':'#eeeeee','border-color':'#888','color':'#555'}},
-   {selector:'node.person.cand',style:{'background-color':'#fff9c4','border-style':'dashed','border-color':'#b71c1c','border-width':2.5}},
-   {selector:'node.person.dl',style:{'background-color':'#ffd54f','border-color':'#b71c1c','border-width':4,'border-style':'solid'}},
-   {selector:'node.person.nbr',style:{'border-width':4,'border-color':'#e67e22'}},
-   {selector:'node.person.sel',style:{'border-width':5,'border-color':'#0a58ff','overlay-color':'#0a58ff','overlay-opacity':0.12,'overlay-padding':6}},
-   {selector:'node.person.hit',style:{'border-width':5,'border-color':'#00a86b','background-color':'#d9fbe9'}},
-   {selector:'node.fam',style:{shape:'ellipse',width:9,height:9,'background-color':'#555','label':'data(label)','font-size':10,'color':'#555','text-valign':'bottom','text-margin-y':3,'min-zoomed-font-size':6}},
-   {selector:'node[kind="cluster"]',style:{shape:'round-rectangle','background-color':'data(color)','background-opacity':0.55,'border-width':1.5,'border-color':'#999',
-     label:'data(label)','text-valign':'top','text-halign':'center','font-size':34,'font-weight':'bold','color':'#333','text-margin-y':-6,'padding':28,'text-wrap':'none','compound-sizing-wrt-labels':'exclude'}},
-   {selector:'node.sum',style:{shape:'round-rectangle',width:520,height:150,'background-color':'data(color)','background-opacity':0.9,'border-width':3,'border-color':'#888',
-     label:'data(label)','text-wrap':'wrap','text-max-width':480,'text-valign':'center','text-halign':'center','font-size':26,'font-weight':'bold','color':'#222'}},
-   {selector:'edge',style:{width:1.6,'line-color':'#222','curve-style':'taxi','taxi-direction':'vertical','taxi-turn':18,'taxi-turn-min-distance':6,'target-arrow-shape':'none','opacity':0.95}},
-   {selector:'edge.probable',style:{'line-color':'#1f5fbf'}},
-   {selector:'edge.possible',style:{'line-color':'#c0392b','line-style':'dashed','line-dash-pattern':[8,5],width:2.2,
-     label:'data(lab)','font-size':12,'color':'#c0392b','text-wrap':'wrap','text-max-width':230,'text-background-color':'#fff','text-background-opacity':0.88,'text-background-padding':2,'min-zoomed-font-size':8,'text-rotation':'none'}},
-   {selector:'edge.xl',style:{'curve-style':'unbundled-bezier','control-point-distances':[1],'control-point-weights':[0.5],'overlay-padding':8,width:2.2,'target-arrow-shape':'none','z-index':5,opacity:0.8}},
-   {selector:'edge.xl[kind="parent?"]',style:{'target-arrow-shape':'triangle','arrow-scale':1.3,'target-arrow-color':'#c0392b'}},
-   {selector:'edge.dl',style:{'line-color':'#b71c1c',width:5,opacity:1,'z-index':9}},
-   {selector:'edge.pc,edge.ms',style:{'overlay-padding':5}},
-   {selector:'edge.nolbl',style:{label:''}},
-   {selector:'.hide',style:{display:'none'}},
-   {selector:'.dim',style:{opacity:0.12}},
-   {selector:'edge.hov',style:{width:4.5,'z-index':20}}
-  ]
-});
-// cross-link edge curvature: alternate to separate parallel links
-cy.edges('.xl').forEach(function(e,i){ e.style('control-point-distances',[ (i%2?1:-1)*(60+(i%5)*35) ]); });
-
-// ---------- selection / details ----------
-function plink(id){ var p=P[id]; if(!p) return ''; return '<a class="pl" data-id="'+id+'">'+esc(p.n)+'</a>'+(p.red?' <span class="badge priv">name only</span>':''); }
-function gbadge(g){ return '<span class="badge '+g+'">'+g+'</span>'; }
-function lyears(id){ var y=years(P[id]); return y && y!=='name only' ? ' <span style="color:#777">'+esc(y)+'</span>' : ''; }
-var KIND = {'same?':'May be the same person as','sibling?':'May be a sibling of','kin?':'May be related to'};
-function showPerson(id){
-  var p = P[id]; if(!p) return;
-  var h = '<h3>'+esc(p.n)+'</h3>';
-  if(p.v) h += '<div class="v">'+esc(p.v)+'</div>';
-  h += '<div style="margin:6px 0">';
-  if(p.dir) h += '<span class="badge gold">Simon\'s direct line</span>';
-  if(p.cand) h += '<span class="badge possible">candidate ancestor – identity unproven</span>';
-  if(p.red) h += '<span class="badge priv">possibly living – details withheld</span>';
-  h += '<span class="badge" style="background:'+(CL[p.cl].dark||'#666')+'">'+esc(CL[p.cl].label.split(':')[0])+'</span></div>';
-  if(p.red){
-    h += '<p style="color:#555">This person may be living, so only the name is shown on this public page.</p>';
+// ---------------------------------------------------------------- camera
+var cam = {x:0, y:0, s:0.5}, MINS = 0.02, MAXS = 2.4;
+var DBG = window.__dbg || {};
+var dirty = false, lastApply = 0, lod = '', rasterTimer = 0, anim = null, inertia = null;
+function vw(){ return window.innerWidth; } function vh(){ return window.innerHeight; }
+function panelW(){ return ($('panel').classList.contains('open') && vw() > 760) ? 424 : 0; }
+function request(){ if(!dirty){ dirty = true; requestAnimationFrame(frame); } }
+function frame(t){
+  dirty = false;
+  if(anim){ stepAnim(t); }
+  if(inertia){ stepInertia(t); }
+  world.style.transform = 'translate3d(' + cam.x.toFixed(2) + 'px,' + cam.y.toFixed(2) + 'px,0) scale(' + cam.s.toFixed(5) + ')';
+  if(!lod) applyLod();
+  if(!DBG.noOverlay) updateOverlays();
+  if(!moving){ moving = true; if(DBG.wc) world.style.willChange = 'transform'; }
+  clearTimeout(rasterTimer); rasterTimer = setTimeout(settle, 160);
+  if(anim || inertia) request();
+}
+var moving = false;
+function applyLod(){ // level of detail is switched only when the camera settles (no restyle while moving)
+  var nl = cam.s < 0.3 ? 'lod-far' : cam.s < 0.6 ? 'lod-mid' : 'lod-full';
+  if(nl !== lod){ if(lod) world.classList.remove(lod); world.classList.add(nl); lod = nl; }
+}
+function settle(){ // level of detail switches once the camera rests (measured: no will-change gives smoother zoom and always-crisp text)
+  if(anim || inertia || ptrs.size){ rasterTimer = setTimeout(settle, 160); return; }
+  moving = false; applyLod(); world.style.willChange = 'auto';
+}
+function zoomAt(cx, cy, factor){
+  var ns = Math.max(MINS, Math.min(MAXS, cam.s * factor)); factor = ns / cam.s;
+  cam.x = cx - (cx - cam.x) * factor; cam.y = cy - (cy - cam.y) * factor; cam.s = ns; request();
+}
+function stopMotion(){ anim = null; inertia = null; }
+// smooth (animated) zoom for mouse wheel / buttons / keys
+var zTarget = null;
+function smoothZoom(cx, cy, factor){
+  var base = anim && anim.kind === 'zoom' ? anim.s1 : cam.s;
+  var s1 = Math.max(MINS, Math.min(MAXS, base * factor));
+  var wx = (cx - cam.x) / cam.s, wy = (cy - cam.y) / cam.s;
+  anim = {kind:'zoom', t0:performance.now(), dur:220, s0:cam.s, s1:s1, cx:cx, cy:cy, wx:wx, wy:wy}; request();
+}
+function flyTo(wx, wy, s1, dur){
+  stopMotion();
+  var s0 = cam.s, c0x = (vw() / 2 - panelW() / 2 - cam.x) / cam.s, c0y = (vh() / 2 - cam.y) / cam.s;
+  anim = {kind:'fly', t0:performance.now(), dur:dur || 650, s0:s0, s1:Math.max(MINS, Math.min(MAXS, s1)), c0x:c0x, c0y:c0y, c1x:wx, c1y:wy}; request();
+}
+function ease(t){ return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+function stepAnim(t){
+  var a = anim, k = Math.min(1, (t - a.t0) / a.dur), e = ease(k);
+  if(a.kind === 'zoom'){
+    var s = a.s0 * Math.pow(a.s1 / a.s0, 1 - Math.pow(1 - k, 3));
+    cam.s = s; cam.x = a.cx - a.wx * s; cam.y = a.cy - a.wy * s;
   } else {
-    h += '<table>';
-    [['Born',p.b],['Baptised',p.bp],['Died',p.d],['Buried',p.bu]].forEach(function(r){ if(r[1]) h += '<tr><td>'+r[0]+'</td><td>'+fmtEv(r[1])+'</td></tr>'; });
-    if(p.occ) h += '<tr><td>Occupation</td><td>'+esc(p.occ)+'</td></tr>';
-    h += '<tr><td>Region</td><td>'+esc(CL[p.cl].label)+'</td></tr></table>';
-    h += '<h4>Source &amp; certainty</h4><div class="src">'+esc(p.src||'—')+'</div>';
-    if(p.note) h += '<div style="margin-top:6px;color:#333">'+esc(p.note)+'</div>';
+    var ls = Math.log(a.s0) + (Math.log(a.s1) - Math.log(a.s0)) * e;
+    // gentle zoom-out in the middle of long flights
+    var dist = Math.hypot(a.c1x - a.c0x, a.c1y - a.c0y) * Math.min(a.s0, a.s1);
+    var bump = dist > vw() * 1.2 ? Math.log(Math.min(1, vw() * 1.2 / dist)) * Math.sin(Math.PI * e) : 0;
+    cam.s = Math.exp(ls + bump);
+    var cx = a.c0x + (a.c1x - a.c0x) * e, cy = a.c0y + (a.c1y - a.c0y) * e;
+    cam.x = vw() / 2 - panelW() / 2 - cx * cam.s; cam.y = vh() / 2 - cy * cam.s;
   }
-  var par = parentsOf[id]||[];
-  if(par.length){
-    h += '<h4>Parents</h4>';
-    par.forEach(function(r){
-      var f=r.f, ps=[]; if(f.h) ps.push(plink(f.h)); if(f.w) ps.push(plink(f.w));
-      h += '<div class="rel">'+ps.join(' &amp; ')+' '+gbadge(r.g)+(r.why?'<div class="why">'+esc(r.why)+'</div>':'')+'</div>';
+  if(k >= 1) anim = null;
+}
+function stepInertia(t){
+  var i = inertia, dt = Math.min(40, t - (i.t || t)); i.t = t;
+  cam.x += i.vx * dt; cam.y += i.vy * dt;
+  var f = Math.pow(0.94, dt / 16.7); i.vx *= f; i.vy *= f;
+  if(Math.abs(i.vx) < 0.01 && Math.abs(i.vy) < 0.01) inertia = null;
+}
+function fitBox(x0, y0, x1, y1, pad, maxS, dur){
+  pad = pad == null ? 60 : pad;
+  var w = vw() - panelW() - 2 * pad - 60, h = vh() - 2 * pad - 70;
+  var s = Math.min(w / Math.max(1, x1 - x0), h / Math.max(1, y1 - y0), maxS || 1.2);
+  if(dur === 0){
+    cam.s = Math.max(MINS, Math.min(MAXS, s)); cam.x = (vw() - panelW()) / 2 + 30 - (x0 + x1) / 2 * cam.s; cam.y = vh() / 2 + 35 - (y0 + y1) / 2 * cam.s; request();
+  } else flyTo((x0 + x1) / 2 - 30 / s, (y0 + y1) / 2 - 35 / s, s, dur);
+}
+function boxOf(ids){
+  var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  ids.forEach(function(id){ var p = P[id]; x0 = Math.min(x0, p.x - W / 2); x1 = Math.max(x1, p.x + W / 2); y0 = Math.min(y0, p.y - H / 2); y1 = Math.max(y1, p.y + H / 2); });
+  return [x0, y0, x1, y1];
+}
+function fitAll(dur){ var r = L.regions.map(function(r){ return r.rect; }); fitBox(Math.min.apply(0, r.map(function(b){return b[0];})), Math.min.apply(0, r.map(function(b){return b[1];})), Math.max.apply(0, r.map(function(b){return b[2];})), Math.max.apply(0, r.map(function(b){return b[3];})), 30, 1, dur); }
+function fitMain(dur){ var r = L.regions[0].rect; fitBox(r[0], r[1], r[2], r[3], 20, 1, dur); }
+
+// ---------------------------------------------------------------- input: wheel / trackpad / gestures / pointers
+function isMouseWheel(e){
+  if(e.deltaMode === 1 || e.deltaMode === 2) return true;
+  return e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Math.abs(e.deltaY % 1) < 1e-6 && !e.shiftKey;
+}
+vp.addEventListener('wheel', function(e){
+  e.preventDefault(); inertia = null; if(anim && anim.kind === 'fly') anim = null;
+  hideTip();
+  if(e.ctrlKey || e.metaKey){ // trackpad pinch (and ctrl/cmd + wheel)
+    var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    if(anim) anim = null;
+    zoomAt(e.clientX, e.clientY, Math.exp(-dy * 0.0095));
+  } else if(isMouseWheel(e)){
+    smoothZoom(e.clientX, e.clientY, e.deltaY < 0 ? 1.28 : 1 / 1.28);
+  } else {                   // two-finger scroll pans (OS supplies momentum)
+    if(anim) anim = null;
+    var dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX, dy2 = e.shiftKey && !e.deltaX ? 0 : e.deltaY;
+    cam.x -= dx; cam.y -= dy2; request();
+  }
+}, {passive:false});
+// Safari trackpad pinch
+var gs0 = 1;
+vp.addEventListener('gesturestart', function(e){ e.preventDefault(); gs0 = cam.s; });
+vp.addEventListener('gesturechange', function(e){ e.preventDefault(); zoomAt(e.clientX, e.clientY, gs0 * e.scale / cam.s); });
+vp.addEventListener('gestureend', function(e){ e.preventDefault(); });
+var ptrs = new Map(), moved = false, downAt = null, samples = [], pinch0 = null;
+vp.addEventListener('pointerdown', function(e){
+  if(e.button !== 0 && e.pointerType === 'mouse') return;
+  vp.setPointerCapture(e.pointerId); stopMotion();
+  ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(ptrs.size === 1){ moved = false; downAt = {x:e.clientX, y:e.clientY, target:e.target}; samples = [{x:e.clientX, y:e.clientY, t:performance.now()}]; }
+  if(ptrs.size === 2){ pinch0 = pinchState(); moved = true; }
+});
+function pinchState(){ var a = Array.from(ptrs.values()); return {d:Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mx:(a[0].x + a[1].x) / 2, my:(a[0].y + a[1].y) / 2}; }
+vp.addEventListener('pointermove', function(e){
+  if(!ptrs.has(e.pointerId)) return;
+  var prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(ptrs.size === 1){
+    if(!moved && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5){ moved = true; vp.classList.add('panning'); hideTip(); }
+    if(moved){ cam.x += e.clientX - prev.x; cam.y += e.clientY - prev.y; request(); }
+    samples.push({x:e.clientX, y:e.clientY, t:performance.now()}); if(samples.length > 6) samples.shift();
+  } else if(ptrs.size === 2 && pinch0){
+    var st = pinchState();
+    cam.x += st.mx - pinch0.mx; cam.y += st.my - pinch0.my;
+    zoomAt(st.mx, st.my, st.d / Math.max(1, pinch0.d));
+    pinch0 = st;
+  }
+});
+function endPtr(e){
+  if(!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if(ptrs.size === 1){ pinch0 = null; var a = Array.from(ptrs.values())[0]; samples = [{x:a.x, y:a.y, t:performance.now()}]; return; }
+  if(ptrs.size === 0){
+    vp.classList.remove('panning');
+    if(!moved && downAt){
+      var c = downAt.target.closest && downAt.target.closest('.card');
+      if(c) select(c.dataset.id, false);
+      else if(!(downAt.target.closest && downAt.target.closest('.xm,.xhit'))) { clearSel(); }
+    } else if(samples.length > 1){
+      var a0 = samples[0], a1 = samples[samples.length - 1], dt = a1.t - a0.t;
+      if(dt > 0 && performance.now() - a1.t < 80){ inertia = {vx:(a1.x - a0.x) / dt, vy:(a1.y - a0.y) / dt, t:0}; if(Math.hypot(inertia.vx, inertia.vy) < 0.05) inertia = null; else request(); }
+    }
+    setTimeout(function(){ moved = false; }, 0);
+  }
+}
+vp.addEventListener('pointerup', endPtr); vp.addEventListener('pointercancel', endPtr);
+// hover tooltip for cards at far zoom
+vp.addEventListener('pointerover', function(e){ var c = e.target.closest && e.target.closest('.card'); if(c && cam.s < 0.6 && !ptrs.size){ var p = P[c.dataset.id]; showTip(p.n + (years(p) ? ' · ' + years(p) : ''), e); } });
+vp.addEventListener('pointerout', function(e){ if(e.target.closest && e.target.closest('.card')) hideTip(); });
+window.addEventListener('keydown', function(e){
+  if(e.target.tagName === 'INPUT'){ if(e.key === 'Escape'){ e.target.blur(); $('results').style.display = 'none'; } return; }
+  var cx = (vw() - panelW()) / 2, cy = vh() / 2;
+  if((e.key === '!' || (e.code === 'Digit1' && e.shiftKey))){ fitAll(); e.preventDefault(); }
+  else if(e.key === '+' || e.key === '='){ smoothZoom(cx, cy, 1.4); }
+  else if(e.key === '-' || e.key === '_'){ smoothZoom(cx, cy, 1 / 1.4); }
+  else if(e.key === 'f' || e.key === 'F' || (e.code === 'Digit2' && e.shiftKey)){ if(selId) focusPerson(selId, true); else fitMain(); }
+  else if(e.key === '/'){ e.preventDefault(); $('q').focus(); }
+  else if(e.key === 'Escape'){ clearSel(); closePanel(); if(directOn) toggleDirect(); }
+  else if(e.key === '0' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); smoothZoom(cx, cy, 1 / cam.s); }
+  else if(e.key.indexOf('Arrow') === 0){ var d = 120; cam.x += e.key === 'ArrowLeft' ? d : e.key === 'ArrowRight' ? -d : 0; cam.y += e.key === 'ArrowUp' ? d : e.key === 'ArrowDown' ? -d : 0; request(); }
+});
+window.addEventListener('resize', function(){ buildMini(); request(); });
+
+// ---------------------------------------------------------------- overlays: ruler, region labels, minimap, zoom %
+var ruler = $('ruler'), rulerEls = [], simonRow = L.simonRow;
+L.ruler.forEach(function(r){
+  var d = document.createElement('div'); d.className = 't' + (r.row === simonRow ? ' simon' : '');
+  var g = r.row - simonRow;
+  d.innerHTML = '≈' + r.year + '<small>' + (g === 0 ? 'Simon' : 'gen ' + (g > 0 ? '+' : '−') + Math.abs(g)) + '</small>';
+  ruler.appendChild(d); rulerEls.push(d);
+});
+var rl = $('rlabels'), rlEls = L.regions.map(function(r){ var d = document.createElement('div'); d.innerHTML = esc(r.short) + '<small>' + r.n + '</small>'; rl.appendChild(d); return d; });
+var zPct = $('zPct'), rlW = {}, rlOrder = L.regions.map(function(r, i){ return i; }).sort(function(a, b){ return (L.regions[a].code === 'MAIN' ? -1e6 : 0) - (L.regions[b].code === 'MAIN' ? -1e6 : 0) || L.regions[b].n - L.regions[a].n; });
+function nearShelf(){ var cy = (vh() / 2 - cam.y) / cam.s, best = 0, bd = 1e18; L.shelves.forEach(function(sh, i){ var m = (sh.box[1] + sh.box[3]) / 2, d = Math.abs(m - cy); if(d < bd){ bd = d; best = i; } }); return best; }
+function updateOverlays(){
+  var s = cam.s, H0 = vh();
+  var step = s * L.rowh < 26 ? Math.ceil(26 / (s * L.rowh)) : 1;
+  for(var i = 0; i < rulerEls.length; i++){
+    var r = L.ruler[i], y = r.y * s + cam.y, el = rulerEls[i];
+    var show = y > 70 && y < H0 - 10 && ((r.row - simonRow) % step === 0) && (s > 0.12 || r.shelf === nearShelf());
+    if(show){ el.style.display = ''; el.style.transform = 'translateY(' + y.toFixed(1) + 'px) translateY(-50%)'; } else el.style.display = 'none';
+  }
+  var showRL = s < 0.3;
+  rl.style.display = showRL ? '' : 'none';
+  if(showRL){
+    var boxes = [];
+    rlOrder.forEach(function(i){
+      var r = L.regions[i], x = (r.rect[0] + r.rect[2]) / 2 * s + cam.x, y = r.rect[1] * s + cam.y - 4;
+      var w = rlW[i] || (rlW[i] = rlEls[i].offsetWidth || 120), bx = [x - w / 2 - 6, y - 22, x + w / 2 + 6, y];
+      var ok = x > -200 && x < vw() + 200 && y > 60 && y < H0 && !boxes.some(function(b){ return bx[0] < b[2] && b[0] < bx[2] && bx[1] < b[3] && b[1] < bx[3]; });
+      if(ok){ boxes.push(bx); rlEls[i].style.left = x + 'px'; rlEls[i].style.top = y + 'px'; }
+      rlEls[i].style.visibility = ok ? 'visible' : 'hidden';
     });
   }
-  var fs = famsOf[id]||[];
+  zPct.textContent = Math.round(s * 100) + '%';
+  drawMiniView();
+}
+// minimap
+var mc = $('miniC'), mctx = mc.getContext('2d'), mbase = null, MW = 0, MH = 0, mk = 1, mox = 0, moy = 0;
+var WB = (function(){ var r = L.regions.map(function(r){ return r.rect; }); return [Math.min.apply(0, r.map(function(b){return b[0];})) - 100, Math.min.apply(0, r.map(function(b){return b[1];})) - 100, Math.max.apply(0, r.map(function(b){return b[2];})) + 100, Math.max.apply(0, r.map(function(b){return b[3];})) + 100]; })();
+function cssv(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function buildMini(){
+  MW = vw() < 760 ? 150 : 236; mk = MW / (WB[2] - WB[0]); MH = Math.round((WB[3] - WB[1]) * mk);
+  var dpr = window.devicePixelRatio || 1;
+  mc.width = MW * dpr; mc.height = MH * dpr; mc.style.width = MW + 'px'; mc.style.height = MH + 'px';
+  mbase = document.createElement('canvas'); mbase.width = mc.width; mbase.height = mc.height;
+  var c = mbase.getContext('2d'); c.scale(dpr, dpr);
+  c.fillStyle = cssv('--bg2'); c.fillRect(0, 0, MW, MH);
+  L.regions.forEach(function(r){ c.fillStyle = r.code === 'MAIN' ? cssv('--accent-soft') : cssv('--card'); var b = r.rect; c.globalAlpha = .9; c.fillRect((b[0] - WB[0]) * mk, (b[1] - WB[1]) * mk, (b[2] - b[0]) * mk, (b[3] - b[1]) * mk); });
+  c.globalAlpha = 1;
+  T.p.forEach(function(p){ c.fillStyle = p.dir ? cssv('--accent') : cssv('--line'); c.fillRect((p.x - W / 2 - WB[0]) * mk, (p.y - H / 2 - WB[1]) * mk, Math.max(1, W * mk), Math.max(1, H * mk * 1.4)); });
+  mctx.setTransform(1, 0, 0, 1, 0, 0); drawMiniView();
+}
+function drawMiniView(){
+  if(!mbase) return;
+  var dpr = window.devicePixelRatio || 1;
+  mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, mc.width, mc.height); mctx.drawImage(mbase, 0, 0);
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  var x0 = (-cam.x / cam.s - WB[0]) * mk, y0 = (-cam.y / cam.s - WB[1]) * mk, w = vw() / cam.s * mk, h = vh() / cam.s * mk;
+  mctx.strokeStyle = cssv('--accent'); mctx.lineWidth = 1.5; mctx.fillStyle = 'rgba(196,85,43,.08)';
+  mctx.fillRect(x0, y0, w, h); mctx.strokeRect(x0, y0, w, h);
+}
+function miniJump(e){
+  var r = mc.getBoundingClientRect(), wx = (e.clientX - r.left) / mk + WB[0], wy = (e.clientY - r.top) / mk + WB[1];
+  stopMotion(); cam.x = vw() / 2 - wx * cam.s; cam.y = vh() / 2 - wy * cam.s; request();
+}
+var miniDrag = false;
+mc.addEventListener('pointerdown', function(e){ miniDrag = true; mc.setPointerCapture(e.pointerId); miniJump(e); e.stopPropagation(); });
+mc.addEventListener('pointermove', function(e){ if(miniDrag) miniJump(e); });
+mc.addEventListener('pointerup', function(){ miniDrag = false; });
+$('zIn').onclick = function(){ smoothZoom((vw() - panelW()) / 2, vh() / 2, 1.4); };
+$('zOut').onclick = function(){ smoothZoom((vw() - panelW()) / 2, vh() / 2, 1 / 1.4); };
+
+// ---------------------------------------------------------------- tooltip
+var tip = $('tip');
+function showTip(txt, e){ tip.textContent = txt; tip.style.display = 'block'; var x = Math.min(e.clientX + 14, vw() - 340), y = Math.min(e.clientY + 16, vh() - 80); tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip(){ tip.style.display = 'none'; }
+
+// ---------------------------------------------------------------- selection & details panel
+var selId = null, hlEls = [], relCards = [];
+function plink(id){ var p = P[id]; if(!p) return ''; return '<a class="p" data-id="' + id + '">' + esc(p.n) + '</a>' + (years(p) && !p.red ? '<span class="yrs">' + esc(years(p)) + '</span>' : (p.red ? '<span class="yrs">private</span>' : '')); }
+function gtag(g){ return '<span class="tag ' + g + '">' + g + '</span>'; }
+function kindText(l, me){
+  if(l.kind === 'parent?') return l.a === me ? 'may be a parent of' : 'may be a child of';
+  return ({'same?':'may be the same person as', 'sibling?':'may be a sibling of', 'kin?':'may be related to'})[l.kind] || 'may be connected to';
+}
+function clearSel(){
+  if(selId && cardEl[selId]) cardEl[selId].classList.remove('sel');
+  hlEls.forEach(function(e){ e.classList.remove('hl'); }); relCards.forEach(function(c){ c.classList.remove('rel'); });
+  hlEls = []; relCards = []; selId = null;
+}
+function related(id){
+  var out = {};
+  (parentsOf[id] || []).forEach(function(r){ [r.f.h, r.f.w].forEach(function(x){ if(x) out[x] = 1; }); });
+  (famsOf[id] || []).forEach(function(f){ [f.h, f.w].forEach(function(x){ if(x && x !== id) out[x] = 1; }); f.k.forEach(function(k){ out[k[0]] = 1; }); });
+  (linksOf[id] || []).forEach(function(l){ out[l.a === id ? l.b : l.a] = 1; });
+  return Object.keys(out);
+}
+function select(id, fly){
+  clearSel(); selId = id;
+  var c = cardEl[id]; c.classList.add('sel');
+  hlEls = edgesOf[id] || []; hlEls.forEach(function(e){ e.classList.add('hl'); });
+  relCards = related(id).map(function(r){ return cardEl[r]; }).filter(Boolean); relCards.forEach(function(r){ r.classList.add('rel'); });
+  showPerson(id);
+  if(fly) focusPerson(id);
+  try{ history.replaceState(null, '', '#p=' + id); }catch(e){}
+}
+function focusPerson(id, fit){
+  var p = P[id];
+  if(fit){ var b = boxOf([id].concat(related(id))); fitBox(b[0], b[1], b[2], b[3], 80, 1.1); }
+  else flyTo(p.x, p.y, Math.max(0.9, Math.min(cam.s, 1.25)), 700);
+}
+function showPerson(id){
+  var p = P[id], h = '';
+  h += '<h2>' + esc(p.n) + '</h2>';
+  if(p.v) h += '<div class="var">' + esc(p.v) + '</div>';
+  h += '<div class="tags">' + (p.dir ? '<span class="tag dl">Simon\'s direct line</span>' : '') + (p.cand ? '<span class="tag possible">candidate ancestor · unproven</span>' : '') +
+       (p.red ? '<span class="tag">possibly living · name only</span>' : '') + '<span class="tag">' + esc(CL[p.cl].short) + '</span></div>';
+  if(p.red){ h += '<p style="color:var(--ink2)">This person may be living, so only the name is shown on this public page.</p>'; }
+  else {
+    var rows = [['Born', p.b], ['Baptised', p.bp], ['Died', p.d], ['Buried', p.bu]].filter(function(r){ return r[1]; });
+    if(rows.length || p.occ){
+      h += '<h4>Life</h4><dl>';
+      rows.forEach(function(r){ h += '<dt>' + r[0] + '</dt><dd>' + fmtEv(r[1]) + '</dd>'; });
+      if(p.occ) h += '<dt>Occupation</dt><dd>' + esc(p.occ) + '</dd>';
+      h += '</dl>';
+    }
+    h += '<h4>Source</h4><div class="src">' + esc(p.src || '—') + '</div>';
+    if(p.note) h += '<div class="note">' + esc(p.note) + '</div>';
+  }
+  var par = parentsOf[id] || [];
+  if(par.length){
+    h += '<h4>Parents</h4>';
+    par.forEach(function(r){ var f = r.f, ps = []; if(f.h) ps.push(plink(f.h)); if(f.w) ps.push(plink(f.w));
+      h += '<div class="rel">' + ps.join('<br>') + '<div style="margin-top:5px">' + gtag(r.g) + '</div>' + (r.why ? '<div class="why">' + esc(r.why) + '</div>' : '') + '</div>'; });
+  }
+  var fs = famsOf[id] || [];
   if(fs.length){
-    h += '<h4>Marriage'+(fs.length>1?'s':'')+' &amp; children</h4>';
+    h += '<h4>' + (fs.length > 1 ? 'Marriages' : 'Marriage') + ' &amp; children</h4>';
     fs.forEach(function(f){
-      var sp = (f.h===id)?f.w:f.h;
-      h += '<div class="rel"><b>'+(sp?'with '+plink(sp):'(spouse unknown)')+'</b> '+(sp?gbadge(f.mg):'');
-      if(f.m && !f.mr) h += '<br><span style="color:#555">m. '+fmtEv(f.m)+'</span>';
-      if(f.ms && !f.mr) h += '<br><span style="font-size:12px;color:#555">'+esc(f.ms)+'</span>';
-      if(f.note && !f.mr) h += '<div style="font-size:13px;color:#444">'+esc(f.note)+'</div>';
-      if(f.k.length){
-        h += '<div style="margin:4px 0 0 10px">';
-        f.k.forEach(function(k){ h += '<div>• '+plink(k[0])+lyears(k[0])+(k[1]!=='proven'?' '+gbadge(k[1]):'')+(k[2]&&k[1]==='possible'?'<div class="why">'+esc(k[2])+'</div>':'')+'</div>'; });
-        h += '</div>';
-      }
+      var sp = f.h === id ? f.w : f.h;
+      h += '<div class="rel">' + (sp ? plink(sp) + ' ' + gtag(f.mg) : '<span style="color:var(--mute)">Spouse unknown</span>');
+      if(f.m && !f.mr) h += '<div style="margin-top:4px;color:var(--ink2)">Married ' + fmtEv(f.m) + '</div>';
+      if(f.ms && !f.mr) h += '<div style="font-size:12.5px;color:var(--mute);margin-top:2px">' + esc(f.ms) + '</div>';
+      if(f.note && !f.mr) h += '<div class="note">' + esc(f.note) + '</div>';
+      if(f.k.length){ h += '<div class="kids">'; f.k.forEach(function(k){ h += '<div>' + plink(k[0]) + (k[1] !== 'proven' ? ' ' + gtag(k[1]) : '') + (k[2] && k[1] === 'possible' ? '<div class="why">' + esc(k[2]) + '</div>' : '') + '</div>'; }); h += '</div>'; }
       h += '</div>';
     });
   }
-  var ls = linksOf[id]||[];
+  var ls = linksOf[id] || [];
   if(ls.length){
-    h += '<h4>Possible / hypothesised connections</h4>';
-    ls.forEach(function(l){
-      var other = (l.a===id)?l.b:l.a, lab;
-      if(l.kind==='parent?') lab = (l.a===id)?'May be a parent of':'May be a child of';
-      else lab = KIND[l.kind]||'May be connected to';
-      h += '<div class="rel">'+lab+' '+plink(other)+lyears(other)+' '+gbadge(l.grade)+'<div class="why">'+esc(l.reason)+'</div></div>';
-    });
+    h += '<h4>Hypotheses</h4>';
+    ls.forEach(function(l){ var o = l.a === id ? l.b : l.a; h += '<div class="rel"><span style="color:var(--ink2)">' + kindText(l, id).replace(/^./, function(c){ return c.toUpperCase(); }) + '</span> ' + plink(o) + ' ' + gtag(l.grade) + '<div class="why">' + esc(l.reason) + '</div></div>'; });
   }
-  $('pBody').innerHTML = h;
-  $('panel').classList.add('open'); resizeSoon();
+  openPanel(h);
 }
-function showLink(li){
-  var l = T.l[li]; var pa=P[l.a], pb=P[l.b];
-  var h = '<h3>Connection</h3><div class="rel">'+plink(l.a)+'<br>'+(l.kind==='parent?'?'may be the parent of':(KIND[l.kind]||'may be connected to').toLowerCase())+'<br>'+plink(l.b)+'</div>'+
-          '<div>'+gbadge(l.grade)+'</div><div class="why" style="font-size:14px;margin-top:8px">'+esc(l.reason)+'</div>';
-  $('pBody').innerHTML = h; $('panel').classList.add('open'); resizeSoon();
+function showLink(i){
+  var l = T.l[i];
+  openPanel('<h2>Hypothesis</h2><div class="tags">' + gtag(l.grade) + '</div><div class="rel">' + plink(l.a) + '<div style="color:var(--ink2);margin:4px 0">' + kindText(l, l.a) + '</div>' + plink(l.b) + '</div><h4>Reasoning</h4><div class="src">' + esc(l.reason) + '</div>');
 }
-var selId = null;
-function clearSel(){ cy.nodes('.sel,.nbr').removeClass('sel nbr'); selId=null; }
-function selectPerson(id, doFocus, noHash){
-  var n = cy.getElementById(id); if(!n || n.empty()) return;
-  var cn = n.data('parent'); if(cn){ var code = cn.slice(3); if(state.hidden[code]||state.collapsed[code]){ state.hidden[code]=false; state.collapsed[code]=false; applyClusters(); renderClusterList(); } }
-  clearSel(); selId = id; n.addClass('sel');
-  var nb = n.connectedEdges().connectedNodes().filter('.person').union(n.connectedEdges('.pc,.ms').connectedNodes().connectedEdges().connectedNodes('.person'));
-  nb.not(n).addClass('nbr');
-  showPerson(id);
-  if(doFocus){ var z = Math.max(cy.zoom(), 0.9); cy.animate({center:{eles:n}, zoom:Math.min(z,1.3)}, {duration:350}); }
-  if(!noHash) try{ history.replaceState(null,'','#p='+id); }catch(e){}
-}
-cy.on('tap','node.person',function(e){ selectPerson(e.target.id(), false); });
-cy.on('tap','node[kind="cluster"]',function(e){ if(cy.zoom()<0.2 && e.target===cy.getElementById(e.target.id())){ fitTo(e.target); } });
-cy.on('tap','node.sum',function(e){ var c=e.target.data('code'); state.collapsed[c]=false; applyClusters(); renderClusterList(); });
-cy.on('tap','edge.xl',function(e){ showLink(e.target.data('li')); });
-cy.on('tap',function(e){ if(e.target===cy){ clearSel(); closePanel(); } });
-cy.on('tap','edge.pc.possible',function(e){ var d=e.target.data(); $('pBody').innerHTML='<h3>Possible parent link</h3><div class="rel">'+plink(e.target.target().id())+'</div><div>'+gbadge('possible')+'</div><div class="why" style="font-size:14px;margin-top:8px">'+esc(d.why||'')+'</div>'; $('panel').classList.add('open'); resizeSoon(); });
-// hover tooltip on edges and nodes
-var tip = $('tip');
-function showTip(txt,e){ tip.textContent = txt; tip.style.display='block'; var x=e.originalEvent.clientX+14, y=e.originalEvent.clientY+14; tip.style.left=Math.min(x,window.innerWidth-320)+'px'; tip.style.top=y+'px'; }
-cy.on('mouseover','edge.possible, edge.pc.possible',function(e){ e.target.addClass('hov'); var d=e.target.data(); showTip('possible: '+(d.why||''),e); });
-cy.on('mouseout','edge',function(e){ e.target.removeClass('hov'); tip.style.display='none'; });
-cy.on('mouseover','node.person',function(e){ var d=e.target.data(); showTip(d.full,e); });
-cy.on('mouseout','node.person',function(){ tip.style.display='none'; });
-$('pBody').addEventListener('click',function(e){ var a=e.target.closest('a.pl'); if(a){ selectPerson(a.dataset.id,true); } });
-function closePanel(){ $('panel').classList.remove('open'); resizeSoon(); }
+function openPanel(h){ $('pBody').innerHTML = h; $('pBody').parentNode.scrollTop = 0; $('panel').classList.add('open'); }
+function closePanel(){ $('panel').classList.remove('open'); }
 $('pClose').onclick = function(){ clearSel(); closePanel(); };
-function resizeSoon(){ setTimeout(function(){ cy.resize(); },30); }
+$('pBody').addEventListener('click', function(e){ var a = e.target.closest('a.p'); if(a){ select(a.dataset.id, true); } });
 
-// ---------- clusters ----------
-var state = {hidden:{}, collapsed:{}};
-function applyClusters(){
-  cy.batch(function(){
-    T.cl.forEach(function(c){
-      var cn = cy.getElementById('cl_'+c.code), kids = cn.descendants(), sum = cy.getElementById('cs_'+c.code);
-      var hid = state.hidden[c.code], col = state.collapsed[c.code];
-      if(hid){ cn.addClass('hide'); kids.addClass('hide'); sum.addClass('hide'); }
-      else if(col){ cn.addClass('hide'); kids.addClass('hide'); sum.removeClass('hide'); }
-      else { cn.removeClass('hide'); kids.removeClass('hide'); sum.addClass('hide'); }
-    });
-    applyLinkToggles();
-  });
-}
-function applyLinkToggles(){
-  var showPoss = $('tPoss').checked, showLbl = $('tLbl').checked;
-  cy.edges('.possible').forEach(function(e){ if(showPoss) e.removeClass('hide'); else e.addClass('hide'); if(showLbl) e.removeClass('nolbl'); else e.addClass('nolbl'); });
-}
-function renderClusterList(){
-  var h='';
-  T.cl.forEach(function(c){
-    h += '<div class="cl"><input type="checkbox" data-c="'+c.code+'" '+(state.hidden[c.code]?'':'checked')+' id="ck'+c.code+'"><span class="sw" style="background:'+c.color+'"></span>'+
-         '<label for="ck'+c.code+'">'+esc(c.label)+' <span class="n">('+c.n+')</span></label>'+
-         '<button data-go="'+c.code+'" title="Zoom to this region">⌖</button><button data-col="'+c.code+'" title="Collapse / expand">'+(state.collapsed[c.code]?'▸':'▾')+'</button></div>';
-  });
-  $('clist').innerHTML = h;
-}
-$('clist').addEventListener('change',function(e){ var c=e.target.dataset.c; if(c){ state.hidden[c]=!e.target.checked; applyClusters(); } });
-$('clist').addEventListener('click',function(e){
-  var b=e.target.closest('button'); if(!b) return;
-  if(b.dataset.go){ var c=b.dataset.go; state.hidden[c]=false; state.collapsed[c]=false; applyClusters(); renderClusterList(); fitTo(cy.getElementById('cl_'+c)); if(window.innerWidth<900) $('drawer').classList.remove('open'); }
-  if(b.dataset.col){ var c2=b.dataset.col; state.collapsed[c2]=!state.collapsed[c2]; state.hidden[c2]=false; applyClusters(); renderClusterList(); }
-});
-$('bAll').onclick=function(){ T.cl.forEach(function(c){state.hidden[c.code]=false;state.collapsed[c.code]=false;}); applyClusters(); renderClusterList(); };
-$('bNone').onclick=function(){ T.cl.forEach(function(c){state.hidden[c.code]=true;}); applyClusters(); renderClusterList(); };
-$('bCollapse').onclick=function(){ T.cl.forEach(function(c){state.hidden[c.code]=false;state.collapsed[c.code]=true;}); applyClusters(); renderClusterList(); fitAll(); };
-$('tPoss').onchange=applyLinkToggles; $('tLbl').onchange=applyLinkToggles;
-$('bMenu').onclick=function(){ $('drawer').classList.toggle('open'); resizeSoon(); };
-
-function fitTo(eles,pad){ cy.animate({fit:{eles:eles.filter(':visible').length?eles.filter(':visible'):eles, padding:pad||40}},{duration:400}); }
-function fitAll(){ cy.fit(cy.elements(':visible'), 30); }
-$('bFit').onclick=function(){ clearDirect(); fitAll(); };
-
-// ---------- direct line ----------
+// ---------------------------------------------------------------- direct line
 var directOn = false;
-var dirEles = cy.nodes('.dl').union(cy.edges('.dl')).union(cy.nodes('.fam').filter(function(n){ return n.connectedEdges('.dl').length>0; }));
-function clearDirect(){ if(!directOn) return; directOn=false; cy.elements().removeClass('dim'); $('bDirect').classList.remove('on'); }
-$('bDirect').onclick=function(){
-  if(directOn){ clearDirect(); return; }
-  state.hidden['A']=false; state.collapsed['A']=false; applyClusters(); renderClusterList();
-  directOn=true; $('bDirect').classList.add('on');
-  cy.elements().addClass('dim'); dirEles.removeClass('dim'); dirEles.connectedEdges().removeClass('dim').filter(function(e){return !e.hasClass('dl');}).addClass('dim');
-  dirEles.nodes('.person').connectedEdges('.xl').connectedNodes().removeClass('dim');
-  fitTo(dirEles.nodes('.person'),60);
-  // open the direct-line explanation
-  var chain = T.p.filter(function(p){return p.dir;}).sort(function(a,b){ return (yr(a.b)||yr(a.bp)||'9999') > (yr(b.b)||yr(b.bp)||'9999') ? -1 : 1; });
-  var h = '<h3>Simon\'s direct line</h3><div style="color:#555;margin-bottom:6px">Newest to oldest. Click a name for details.</div>';
-  chain.forEach(function(p){ var g=''; var pr=parentsOf[p.id]; if(pr){ pr.forEach(function(r){ var fa=[r.f.h,r.f.w].some(function(x){return x&&P[x].dir;}); if(fa) g=r.g; }); }
-    h += '<div class="rel">'+plink(p.id)+lyears(p.id)+(g?' '+gbadge(g):'')+'</div>'; });
-  h += '<p style="font-size:12px;color:#666">The badge is the grade of the link from that person to the next older person in the line.</p>';
-  $('pBody').innerHTML=h; $('panel').classList.add('open'); resizeSoon();
+function toggleDirect(){
+  directOn = !directOn; $('bDirect').classList.toggle('on', directOn); world.classList.toggle('focus', directOn);
+  if(!directOn) return;
+  var ids = T.p.filter(function(p){ return p.dir; }).map(function(p){ return p.id; });
+  var b = boxOf(ids); fitBox(b[0], b[1], b[2], b[3], 40, 0.9);
+  var chain = ids.map(function(id){ return P[id]; }).sort(function(a, b){ return b.y - a.y; });
+  var h = '<h2>Simon\'s direct line</h2><div class="var" style="font-style:normal">Newest to oldest · the tag is the grade of the link to the parents</div><div style="margin-top:10px">';
+  chain.forEach(function(p){ var g = ''; (parentsOf[p.id] || []).forEach(function(r){ if([r.f.h, r.f.w].some(function(x){ return x && P[x].dir; })) g = r.g; });
+    h += '<div class="rel">' + plink(p.id) + (g ? ' ' + gtag(g) : '') + '</div>'; });
+  var cands = T.p.filter(function(p){ return p.cand; });
+  if(cands.length){ h += '</div><h4>Candidate earlier ancestors (unproven)</h4>'; cands.forEach(function(p){ h += '<div class="rel">' + plink(p.id) + '</div>'; }); }
+  openPanel(h);
+}
+$('bDirect').onclick = toggleDirect;
+$('bFit').onclick = function(){ fitAll(); };
+$('bLegend').onclick = function(){ $('legend').classList.toggle('open'); };
+$('bTheme').onclick = function(){
+  var t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t; try{ localStorage.setItem('st-theme', t); }catch(e){}
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#141518' : '#f4f1ea';
+  buildMini();
 };
 
-// ---------- search ----------
-var idx = T.p.map(function(p){ return {id:p.id, key:fold(p.n+' '+(p.red?'':(p.v||''))), key2:fold([p.b,p.bp,p.d,p.bu,p.occ,CL[p.cl].label].join(' ').replace(/[\d-]+/g,' ')), p:p}; });
-var res = $('results'), q = $('q'), act = -1, cur = [];
-function doSearch(){
-  var s = fold(q.value); act=-1;
-  if(s.length<2){ res.style.display='none'; cy.nodes('.hit').removeClass('hit'); return; }
+// ---------------------------------------------------------------- search
+var idx = T.p.map(function(p){ return {p:p, k1:fold(p.n + ' ' + (p.red ? '' : p.v || '')), k2:fold([p.b, p.bp, p.d, p.bu, p.occ, p.place, CL[p.cl].label].join(' ').replace(/[\d-]+/g, ' '))}; });
+var res = $('results'), q = $('q'), act = -1;
+q.addEventListener('input', function(){
+  var s = fold(q.value); act = -1;
+  document.querySelectorAll('.card.hit').forEach(function(c){ c.classList.remove('hit'); });
+  if(s.length < 2){ res.style.display = 'none'; return; }
   var toks = s.split(' ');
-  cur = idx.filter(function(r){ return toks.every(function(t){ return r.key.indexOf(t)>=0 || r.key2.indexOf(t)>=0; }); });
-  cur.forEach(function(r){ r.nm = toks.every(function(t){ return r.key.indexOf(t)>=0; }) ? 0 : 1; });
-  cur.sort(function(a,b){ return a.nm-b.nm || (a.p.dir?0:1)-(b.p.dir?0:1) || a.key.indexOf(toks[0])-b.key.indexOf(toks[0]); });
-  cy.nodes('.hit').removeClass('hit');
-  var h='';
-  cur.slice(0,40).forEach(function(r,i){
-    var p=r.p; h += '<div data-id="'+p.id+'" data-i="'+i+'">'+esc(p.n)+lyears(p.id)+'<small>'+esc(CL[p.cl].label.split(':')[0])+(p.v&&!p.red?' · '+esc(shortName(p.v,70)):'')+'</small></div>';
-  });
-  if(!cur.length) h='<div style="color:#777">No match</div>';
-  else if(cur.length>40) h += '<div style="color:#777">+ '+(cur.length-40)+' more – type more letters</div>';
-  res.innerHTML=h; res.style.display='block';
-  cur.forEach(function(r){ cy.getElementById(r.id).addClass('hit'); });
-}
-q.addEventListener('input',doSearch);
-q.addEventListener('keydown',function(e){
-  var items = res.querySelectorAll('div[data-id]');
-  if(e.key==='ArrowDown'){ act=Math.min(items.length-1,act+1); }
-  else if(e.key==='ArrowUp'){ act=Math.max(0,act-1); }
-  else if(e.key==='Enter'){ var el = items[Math.max(act,0)]; if(el) pick(el.dataset.id); return; }
-  else if(e.key==='Escape'){ res.style.display='none'; return; }
+  var hits = idx.filter(function(r){ return toks.every(function(t){ return r.k1.indexOf(t) >= 0 || r.k2.indexOf(t) >= 0; }); });
+  hits.forEach(function(r){ r.nm = toks.every(function(t){ return r.k1.indexOf(t) >= 0; }) ? 0 : 1; });
+  hits.sort(function(a, b){ return a.nm - b.nm || (b.p.dir - a.p.dir) || a.k1.indexOf(toks[0]) - b.k1.indexOf(toks[0]); });
+  var h = '';
+  hits.slice(0, 30).forEach(function(r){ var p = r.p;
+    h += '<div class="r" data-id="' + p.id + '"><b>' + esc(p.n) + (p.v && !p.red ? '<span class="v">' + esc(p.v.length > 60 ? p.v.slice(0, 59) + '…' : p.v) + '</span>' : '') + '</b><small>' + esc(years(p)) + (years(p) ? ' · ' : '') + esc(CL[p.cl].short) + '</small></div>'; });
+  if(!hits.length) h = '<div class="none">No match</div>'; else if(hits.length > 30) h += '<div class="none">+ ' + (hits.length - 30) + ' more</div>';
+  res.innerHTML = h; res.style.display = 'block';
+  hits.forEach(function(r){ cardEl[r.p.id].classList.add('hit'); });
+});
+q.addEventListener('keydown', function(e){
+  var items = res.querySelectorAll('.r');
+  if(e.key === 'ArrowDown') act = Math.min(items.length - 1, act + 1);
+  else if(e.key === 'ArrowUp') act = Math.max(0, act - 1);
+  else if(e.key === 'Enter'){ var el = items[Math.max(act, 0)]; if(el) pick(el.dataset.id); return; }
   else return;
-  items.forEach(function(el,i){ el.classList.toggle('act',i===act); }); e.preventDefault();
+  items.forEach(function(el, i){ el.classList.toggle('act', i === act); }); e.preventDefault();
 });
-res.addEventListener('click',function(e){ var d=e.target.closest('div[data-id]'); if(d) pick(d.dataset.id); });
-function pick(id){ res.style.display='none'; clearDirect(); selectPerson(id,true); if(window.innerWidth<900) $('drawer').classList.remove('open'); q.blur(); }
-document.addEventListener('click',function(e){ if(!e.target.closest('#results') && e.target!==q) res.style.display='none'; });
-
-// cluster titles scale with zoom so they stay readable in the overview
-var lblRaf = 0;
-function scaleTitles(){
-  lblRaf = 0;
-  var z = cy.zoom(), far = z < 0.3, fs = Math.max(34, Math.min(320, 13/z));
-  cy.batch(function(){
-    cy.nodes('[kind="cluster"]').forEach(function(n){
-      var c = CL[n.data('code')];
-      n.data('label', far ? c.short+' ('+c.n+')' : c.label+'  ('+c.n+')');
-      n.style({'font-size':fs, 'text-margin-y':-6*Math.max(1,fs/34)});
-    });
-  });
+res.addEventListener('click', function(e){ var r = e.target.closest('.r'); if(r) pick(r.dataset.id); });
+function pick(id){
+  res.style.display = 'none'; q.blur();
+  document.querySelectorAll('.card.hit').forEach(function(c){ c.classList.remove('hit'); });
+  if(directOn) toggleDirect();
+  select(id, true);
 }
-cy.on('zoom', function(){ if(!lblRaf) lblRaf = requestAnimationFrame(scaleTitles); });
-// ---------- init ----------
-$('about').innerHTML = esc(T.meta.people)+' people · '+esc(T.meta.families)+' families · links: '+esc(T.meta.links)+'.<br>Built '+esc(T.meta.built)+
-  '. Possibly-living people are shown by name only. Dates shown as written in the sources; "c." = circa. Spelling variants (Seltner/Söldner/Söllner…) are searched together.';
-renderClusterList(); applyClusters();
-if(window.innerWidth>=900) { $('drawer').classList.add('open'); }
-cy.ready(function(){
-  cy.resize(); fitAll(); scaleTitles();
-  var m = /#p=([\w]+)/.exec(location.hash);
-  if(m && P[m[1]]){ setTimeout(function(){ selectPerson(m[1],true,true); },100); }
-  setTimeout(function(){ var h=$('hint'); if(h) h.style.display='none'; },9000);
-});
-window.addEventListener('resize',function(){ cy.resize(); });
-window.__cy = cy; // for tests
+document.addEventListener('pointerdown', function(e){ if(!e.target.closest('#results') && e.target !== q) res.style.display = 'none'; });
+
+// ---------------------------------------------------------------- init
+if(vw() < 760) $('q').placeholder = 'Search';
+$('sub').textContent = 'one-name family tree · ' + T.meta.people + ' people';
+$('about').textContent = T.meta.links + '. Built ' + T.meta.built + '. Possibly-living people are shown by name only. Dates as written in the sources; c. = circa.';
+buildMini();
+var m = /#p=(\w+)/.exec(location.hash);
+if(m && P[m[1]]){ var p0 = P[m[1]]; cam.s = 1; cam.x = vw() / 2 - p0.x; cam.y = vh() / 2 - p0.y; request(); setTimeout(function(){ select(m[1], true); }, 60); }
+else if(vw() < 760){ var dIds = T.p.filter(function(p){ return p.dir; }).map(function(p){ return p.id; }); var db = boxOf(dIds); fitBox(db[0] - 60, db[1], db[2] + 260, db[3], 10, 0.75, 0); }
+else fitMain(0);
+setTimeout(function(){ $('hint').style.opacity = 0; }, 6000);
+window.__tree = {cam:cam, request:request, fitAll:fitAll, select:select, P:P, L:L};
 })();
