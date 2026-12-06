@@ -61,23 +61,30 @@ L.shelves.forEach(function(sh){
 var edgesOf = {};
 L.paths.forEach(function(e){
   var el;
-  if(e.ring) el = sv('circle', {cx:e.ring[0], cy:e.ring[1], r:5.5, class:'ring ' + e.g + (e.dl ? ' dl' : '')}, e.dl ? gDl : gEdge);
+  if(e.ring) el = sv('circle', {cx:e.ring[0], cy:e.ring[1], r:e.t === 'junc' ? 6.5 : 5.5, class:'ring ' + e.g + ' ' + (e.t || '') + (e.dl ? ' dl' : '')}, e.dl ? gDl : gEdge);
   else el = sv('path', {d:e.d, class:'e ' + e.g + ' ' + e.t + (e.dl ? ' dl' : '')}, e.dl ? gDl : gEdge);
   e.el = el;
-  e.p.forEach(function(id){ if(id) (edgesOf[id] = edgesOf[id] || []).push(el); });
+  (e.p || []).forEach(function(id){ if(id) (edgesOf[id] = edgesOf[id] || []).push(el); });
 });
 L.xlinks.forEach(function(x){
   var l = T.l[x.i];
-  var path = sv('path', {d:x.d, class:'x'}, gX);
+  if(!l) return;
+  var stroke = null;
+  L.paths.forEach(function(e){ if(e.i === x.i && e.el && e.el.tagName === 'path') stroke = e.el; });
   var hit = sv('path', {d:x.d, class:'xhit'}, gX);
   var g = sv('g', {class:'xm', transform:'translate(' + x.mid[0] + ' ' + x.mid[1] + ')'}, gXm);
-  sv('circle', {r:13}, g); var tx = sv('text', {}, g); tx.textContent = '?';
+  sv('circle', {r:12}, g);
+  var tx = sv('text', {}, g);
+  tx.textContent = ({'same?':'≈', 'sibling?':'sib', 'parent?':'par', 'kin?':'kin'}[l.kind] || '?');
+  if(tx.textContent.length > 1) tx.setAttribute('style', 'font-size:9px');
+  function tip(ev){ if(stroke) stroke.classList.add('hl'); showTip(l.grade + ' · ' + kindText(l, l.a) + ' — ' + l.reason, ev); }
+  function untip(){ if(stroke) stroke.classList.remove('hl'); hideTip(); }
   [hit, g].forEach(function(el){
-    el.addEventListener('pointerenter', function(ev){ path.classList.add('hl'); showTip(l.grade + ' · ' + kindText(l, l.a) + ' — ' + l.reason, ev); });
-    el.addEventListener('pointerleave', function(){ path.classList.remove('hl'); hideTip(); });
+    el.addEventListener('pointerenter', tip);
+    el.addEventListener('pointerleave', untip);
     el.addEventListener('click', function(ev){ ev.stopPropagation(); if(!moved) showLink(x.i); });
   });
-  (edgesOf[l.a] = edgesOf[l.a] || []).push(path); (edgesOf[l.b] = edgesOf[l.b] || []).push(path);
+  if(stroke){ (edgesOf[l.a] = edgesOf[l.a] || []).push(stroke); (edgesOf[l.b] = edgesOf[l.b] || []).push(stroke); }
 });
 var cardEl = {};
 var frag = document.createDocumentFragment();

@@ -46,9 +46,12 @@ body{overscroll-behavior:none}
 .e.possible{stroke:var(--line-poss);stroke-dasharray:7 7}
 .e.dl{stroke:var(--accent);stroke-width:4}
 .e.mlong,.e.kidlong{stroke-dasharray:2 7;stroke-width:2.2}
+.e.same,.e.sib,.e.plink,.e.kin{stroke:var(--line-poss);stroke-dasharray:7 6;stroke-width:2.2}
+.e.probable.same,.e.probable.sib,.e.probable.plink,.e.probable.kin{stroke:var(--line-prob);stroke-dasharray:6 5}
 .ring{fill:var(--bg);stroke:var(--line);stroke-width:2}
 .ring.dl{stroke:var(--accent);stroke-width:3}
 .ring.probable{stroke:var(--line-prob)}.ring.possible{stroke:var(--line-poss)}
+.ring.junc{fill:var(--bg);stroke:var(--line-poss);stroke-width:2;stroke-dasharray:3 3}
 .x{fill:none;stroke:var(--line-poss);stroke-width:2.2;stroke-dasharray:3 9;stroke-linecap:round;opacity:.5}
 .xm circle{fill:var(--card);stroke:var(--line-poss);stroke-width:2}
 .xm text{font-size:15px;font-weight:600;fill:var(--line-poss);text-anchor:middle;dominant-baseline:central}
