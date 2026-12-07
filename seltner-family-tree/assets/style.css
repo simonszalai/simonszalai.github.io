@@ -184,3 +184,14 @@ header{position:fixed;top:12px;left:12px;right:12px;height:52px;border-radius:16
 #lightbox[hidden]{display:none}
 #lightbox img{max-width:min(1200px,96vw);max-height:92vh;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.45);background:var(--card);cursor:default}
 #lightbox .lb-close{position:absolute;top:16px;right:16px}
+
+/* life-story facts in the details panel */
+.facts{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.fact{background:var(--bg2);border:1px solid var(--hair);border-radius:12px;padding:9px 12px}
+.fact .ft{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fact .fdate{font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink2)}
+.fact .fval{margin-top:5px;font-size:13.5px;line-height:1.45}
+.fact .fsrc{margin-top:5px;font-size:12px;color:var(--mute);line-height:1.4;word-break:break-word}
+.fact .fsrc a{color:var(--accent-ink);text-decoration:none}
+.fact .fsrc a:hover{text-decoration:underline}
+.life-photos{margin-top:12px}

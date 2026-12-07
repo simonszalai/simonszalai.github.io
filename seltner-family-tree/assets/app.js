@@ -377,11 +377,48 @@ function showPerson(id){
   if(p.red){ h += '<p style="color:var(--ink2)">This person may be living, so only the name is shown on this public page.</p>'; }
   else {
     var rows = [['Born', p.b], ['Baptised', p.bp], ['Died', p.d], ['Buried', p.bu]].filter(function(r){ return r[1]; });
-    if(rows.length || p.occ){
-      h += '<h4>Life</h4><dl>';
-      rows.forEach(function(r){ h += '<dt>' + r[0] + '</dt><dd>' + fmtEv(r[1]) + '</dd>'; });
-      if(p.occ) h += '<dt>Occupation</dt><dd>' + esc(p.occ) + '</dd>';
-      h += '</dl>';
+    var facts = p.life || [], photos = p.photos || [];
+    if(rows.length || p.occ || facts.length || photos.length){
+      h += '<h4>Life</h4>';
+      if(rows.length || p.occ){
+        h += '<dl>';
+        rows.forEach(function(r){ h += '<dt>' + r[0] + '</dt><dd>' + fmtEv(r[1]) + '</dd>'; });
+        if(p.occ) h += '<dt>Occupation</dt><dd>' + esc(p.occ) + '</dd>';
+        h += '</dl>';
+      }
+      if(facts.length){
+        h += '<div class="facts">';
+        facts.forEach(function(f){
+          h += '<div class="fact">';
+          h += '<div class="ft">' + esc(f.label || f.typ || '');
+          if(f.date) h += '<span class="fdate">' + esc(f.date) + '</span>';
+          if(f.conf && f.conf !== 'confirmed') h += ' <span class="tag ' + (f.conf === 'probable' || f.conf === 'possible' ? f.conf : '') + '">' + esc(f.conf) + '</span>';
+          h += '</div>';
+          if(f.value) h += '<div class="fval">' + esc(f.value) + '</div>';
+          var bits = [];
+          if(f.place) bits.push(esc(f.place));
+          if(f.url) bits.push('<a href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer">' + (f.source ? esc(f.source) : 'Source') + '</a>');
+          else if(f.source) bits.push(esc(f.source));
+          if(bits.length) h += '<div class="fsrc">' + bits.join(' · ') + '</div>';
+          h += '</div>';
+        });
+        h += '</div>';
+      }
+      if(photos.length){
+        h += '<div class="life-photos recs">';
+        photos.forEach(function(ph){
+          h += '<div class="rec">';
+          if(ph.title) h += '<div class="cite">' + esc(ph.title) + (ph.date ? ' · ' + esc(ph.date) : '') + '</div>';
+          if(ph.img){
+            h += '<figure data-full="' + esc(recUrl(ph.img)) + '"><img src="' + esc(recUrl(ph.th || ph.img)) + '" alt="" loading="lazy" decoding="async"></figure>';
+            h += '<div class="cap">Click the image to enlarge</div>';
+          }
+          if(ph.cred || ph.src) h += '<div class="cap">' + esc(ph.cred || ph.src) + '</div>';
+          if(ph.url) h += '<div style="margin-top:4px"><a href="' + esc(ph.url) + '" target="_blank" rel="noopener noreferrer">Open source</a></div>';
+          h += '</div>';
+        });
+        h += '</div>';
+      }
     }
     h += '<h4>Source</h4><div class="src">' + esc(p.src || '—') + '</div>';
     if(p.note) h += '<div class="note">' + esc(p.note) + '</div>';
