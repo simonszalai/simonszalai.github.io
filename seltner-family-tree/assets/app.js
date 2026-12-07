@@ -385,6 +385,20 @@ function showPerson(id){
     }
     h += '<h4>Source</h4><div class="src">' + esc(p.src || '—') + '</div>';
     if(p.note) h += '<div class="note">' + esc(p.note) + '</div>';
+    if(p.recs && p.recs.length){
+      h += '<h4>Records</h4><div class="recs">';
+      p.recs.forEach(function(r){
+        h += '<div class="rec">';
+        h += '<div class="cite">' + esc(r.cite || [r.typ, r.date, r.src].filter(Boolean).join(' · ')) + '</div>';
+        if(r.url) h += '<div style="margin-top:4px"><a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">Open source</a></div>';
+        if(r.img){
+          h += '<figure data-full="' + esc(r.img) + '"><img src="' + esc(r.th || r.img) + '" alt="" loading="lazy" decoding="async"></figure>';
+          h += '<div class="cap">Click the image to enlarge</div>';
+        }
+        h += '</div>';
+      });
+      h += '</div>';
+    }
   }
   var par = parentsOf[id] || [];
   if(par.length){
@@ -419,7 +433,20 @@ function showLink(i){
 function openPanel(h){ $('pBody').innerHTML = h; $('pBody').parentNode.scrollTop = 0; $('panel').classList.add('open'); }
 function closePanel(){ $('panel').classList.remove('open'); }
 $('pClose').onclick = function(){ clearSel(); closePanel(); };
-$('pBody').addEventListener('click', function(e){ var a = e.target.closest('a.p'); if(a){ select(a.dataset.id, true); } });
+$('pBody').addEventListener('click', function(e){ var a = e.target.closest('a.p'); if(a){ select(a.dataset.id, true); return; }
+  var fig = e.target.closest('figure[data-full]');
+  if(fig){ openLightbox(fig.getAttribute('data-full')); }
+});
+function openLightbox(src){
+  var box = $('lightbox'); if(!box) return;
+  var img = box.querySelector('img');
+  img.src = src; box.hidden = false;
+}
+function closeLightbox(){ var box = $('lightbox'); if(!box) return; box.hidden = true; box.querySelector('img').src = ''; }
+(function(){ var box = $('lightbox'); if(!box) return;
+  box.addEventListener('click', function(e){ if(e.target === box || e.target.classList.contains('lb-close')) closeLightbox(); });
+  window.addEventListener('keydown', function(e){ if(e.key === 'Escape' && box && !box.hidden){ closeLightbox(); e.stopPropagation(); } });
+})();
 
 // ---------------------------------------------------------------- direct line
 var directOn = false;

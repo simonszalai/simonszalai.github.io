@@ -170,3 +170,17 @@ header{position:fixed;top:12px;left:12px;right:12px;height:52px;border-radius:16
  .mobile-only{display:inline-flex}
 }
 @media (prefers-reduced-motion:reduce){#panel{transition:none}}
+
+/* record images in the details panel */
+.recs{display:flex;flex-direction:column;gap:14px}
+.rec{background:var(--bg2);border:1px solid var(--hair);border-radius:12px;padding:10px 12px}
+.rec .cite{font-size:13px;color:var(--ink2);line-height:1.4}
+.rec a{color:var(--accent-ink);text-decoration:none;font-size:12.5px;word-break:break-all}
+.rec a:hover{text-decoration:underline}
+.rec figure{margin:8px 0 0;cursor:zoom-in}
+.rec figure img{display:block;width:100%;max-height:220px;object-fit:contain;object-position:top left;border-radius:8px;background:var(--card);box-shadow:var(--shadow)}
+.rec .cap{font-size:11px;color:var(--mute);margin-top:5px}
+#lightbox{position:fixed;inset:0;z-index:80;background:rgba(20,18,16,.82);display:flex;align-items:center;justify-content:center;padding:32px 24px;cursor:zoom-out}
+#lightbox[hidden]{display:none}
+#lightbox img{max-width:min(1200px,96vw);max-height:92vh;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.45);background:var(--card);cursor:default}
+#lightbox .lb-close{position:absolute;top:16px;right:16px}
