@@ -46,7 +46,7 @@ svg.style.left = B[0] + 'px'; svg.style.top = B[1] + 'px';
 svg.setAttribute('width', B[2] - B[0]); svg.setAttribute('height', B[3] - B[1]);
 var NS = 'http://www.w3.org/2000/svg';
 function sv(tag, attrs, parent){ var e = document.createElementNS(NS, tag); for(var k in attrs) e.setAttribute(k, attrs[k]); (parent || svg).appendChild(e); return e; }
-var gReg = sv('g', {}), gGuide = sv('g', {}), gEdge = sv('g', {}), gDl = sv('g', {}), gX = sv('g', {}), gXm = sv('g', {});
+var gReg = sv('g', {}), gGuide = sv('g', {}), gFrame = sv('g', {}), gX = sv('g', {}), gEdge = sv('g', {}), gDl = sv('g', {}), gXm = sv('g', {});
 var PADX = 70, PADT = 120, PADB = 60;
 L.regions.forEach(function(r){
   var b = r.box, x = b[0] - PADX, y = b[1] - PADT, w = b[2] - b[0] + 2 * PADX, h = b[3] - b[1] + PADT + PADB;
@@ -59,18 +59,30 @@ L.shelves.forEach(function(sh){
   L.ruler.forEach(function(rr){ if(rr.shelf !== L.shelves.indexOf(sh)) return; sv('line', {x1:sh.box[0] - 200, x2:sh.box[2] + 200, y1:rr.y, y2:rr.y, class:'guide'}, gGuide); });
 });
 var edgesOf = {};
-L.paths.forEach(function(e){
-  var el;
-  if(e.ring) el = sv('circle', {cx:e.ring[0], cy:e.ring[1], r:e.t === 'junc' ? 6.5 : 5.5, class:'ring ' + e.g + ' ' + (e.t || '') + (e.dl ? ' dl' : '')}, e.dl ? gDl : gEdge);
-  else el = sv('path', {d:e.d, class:'e ' + e.g + ' ' + e.t + (e.dl ? ' dl' : '')}, e.dl ? gDl : gEdge);
+(L.frames || []).forEach(function(fr){
+  var b = fr.box;
+  var r = sv('rect', {x:b[0], y:b[1], width:b[2] - b[0], height:b[3] - b[1], rx:16, class:'frame ' + fr.g + (fr.dl ? ' dl' : '')}, gFrame);
+  fr.p.forEach(function(id){ (edgesOf[id] = edgesOf[id] || []); });
+});
+var RANK = {possible:0, probable:1, proven:2};
+var HYPO = {same:1, kin:1, sib:1, plink:1};
+L.paths.map(function(e, i){ return [e, i]; }).sort(function(a, b){
+  var ea = a[0], eb = b[0];
+  var ka = (HYPO[ea.t] ? 0 : 10) + (RANK[ea.g] || 0) + (ea.dl ? 20 : 0), kb = (HYPO[eb.t] ? 0 : 10) + (RANK[eb.g] || 0) + (eb.dl ? 20 : 0);
+  return ka - kb || a[1] - b[1];
+}).forEach(function(pair){
+  var e = pair[0], el;
+  if(e.ring) el = sv('circle', {cx:e.ring[0], cy:e.ring[1], r:7, class:'ring ' + e.g + ' ' + (e.t || '')}, gEdge);
+  else el = sv('path', {d:e.d, class:'e ' + e.g + ' ' + e.t + (e.dl ? ' dl' : '') + (e.alt ? ' alt' : '') + (e.far ? ' far' : '')}, e.dl ? gDl : (HYPO[e.t] && (e.t === 'same' || e.t === 'kin') ? gX : gEdge));
   e.el = el;
   (e.p || []).forEach(function(id){ if(id) (edgesOf[id] = edgesOf[id] || []).push(el); });
 });
 L.xlinks.forEach(function(x){
   var l = T.l[x.i];
   if(!l) return;
-  var stroke = null;
-  L.paths.forEach(function(e){ if(e.i === x.i && e.el && e.el.tagName === 'path') stroke = e.el; });
+  var stroke = null, far = false;
+  L.paths.forEach(function(e){ if(e.i === x.i && e.el && e.el.tagName === 'path'){ stroke = e.el; far = !!e.far; } });
+  if(far) return;
   var hit = sv('path', {d:x.d, class:'xhit'}, gX);
   var g = sv('g', {class:'xm', transform:'translate(' + x.mid[0] + ' ' + x.mid[1] + ')'}, gXm);
   sv('circle', {r:12}, g);
@@ -88,15 +100,65 @@ L.xlinks.forEach(function(x){
 });
 var cardEl = {};
 var frag = document.createDocumentFragment();
+var MEASURE = /[?&]measure=1/.test(location.search);
+function evLine(lab, ev){
+  if(!ev) return '';
+  var i = ev.indexOf('@'), d = ev, pl = '';
+  if(i >= 0){ d = ev.slice(0, i).trim(); pl = ev.slice(i + 1).trim(); }
+  var m = /^(c\.|bef\.|aft\.)?(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?(.*)$/.exec(d);
+  if(m) d = (m[1] ? m[1] + ' ' : '') + (m[4] ? parseInt(m[4], 10) + ' ' : '') + (m[3] ? MON[parseInt(m[3], 10) - 1] + ' ' : '') + m[2] + (m[5] || '');
+  return '<div class="ev"><span class="lb">' + lab + '</span><span class="tx">' + esc(d) + (pl ? '<span class="pl">' + esc(pl) + '</span>' : '') + '</span></div>';
+}
+function keyFact(p){
+  var L0 = p.life || [], pri = ['accomplishment','military','migration','property','residence','guild','education','event','hardship','newspaper','religion','other','family'];
+  var best = null, bk = 1e9;
+  L0.forEach(function(f){ var v = f.value || ''; if(!v || v.length > 120) return; var k = pri.indexOf(f.typ); if(k < 0) return; if(k < bk){ bk = k; best = f; } });
+  return best;
+}
+function cardHTML(p){
+  var h = '';
+  if(p.fph && !p.red) h += '<img class="ph" src="' + esc(recUrl(p.fph)) + '" alt="" loading="lazy" decoding="async">';
+  h += '<div class="nm">' + esc(p.n) + '</div>';
+  if(p.red){ h += '<div class="pv">Possibly living · details withheld</div>'; return h; }
+  if(p.v) h += '<div class="vr">' + esc(p.v) + '</div>';
+  var evs = '';
+  if(p.b) evs += evLine('b.', p.b); else if(p.bp) evs += evLine('bp.', p.bp);
+  if(p.b && p.bp && !yr(p.b)) evs += evLine('bp.', p.bp);
+  if(p.d) evs += evLine('d.', p.d); else if(p.bu) evs += evLine('bur.', p.bu);
+  if(evs) h += '<div class="evs">' + evs + '</div>';
+  if(p.occ) h += '<div class="oc">' + esc(p.occ) + '</div>';
+  var kf = keyFact(p);
+  if(kf) h += '<div class="kf">' + esc(kf.value) + '</div>';
+  var ft = [];
+  var ns = p.ns || 0;
+  if(ns) ft.push('<span class="sc"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>' + ns + (ns === 1 ? ' source' : ' sources') + '</span>');
+  if(p.cand) ft.push('<span class="cd">candidate ancestor</span>');
+  if(p.dir) ft.push('<span class="dlt">direct line</span>');
+  if(ft.length) h += '<div class="ft">' + ft.join('') + '</div>';
+  return h;
+}
 T.p.forEach(function(p){
   var d = document.createElement('div');
-  d.className = 'card ' + (p.sx === 'M' ? 'm' : p.sx === 'F' ? 'f' : 'u') + (p.dir ? ' dl' : '') + (p.cand ? ' cand' : '') + (p.red ? ' red' : '');
-  d.style.left = (p.x - W / 2) + 'px'; d.style.top = (p.y - H / 2) + 'px';
+  d.className = 'card ' + (p.sx === 'M' ? 'm' : p.sx === 'F' ? 'f' : 'u') + (p.dir ? ' dl' : '') + (p.cand ? ' cand' : '') + (p.red ? ' red' : '') + (p.fph && !p.red ? ' hasph' : '');
+  var ch = p.h || H;
+  d.style.left = (p.x - W / 2) + 'px'; d.style.top = (p.y - ch / 2) + 'px'; d.style.width = W + 'px';
+  if(!MEASURE) d.style.minHeight = ch + 'px';
   d.dataset.id = p.id;
-  var badge = p.pg ? '<span class="bdg ' + p.pg + '">' + p.pg + '</span>' : (p.cand ? '<span class="bdg possible">candidate</span>' : '');
-  d.innerHTML = '<div class="nm">' + esc(p.n) + '</div><div class="yr">' + esc(years(p)) + '</div><div class="pl">' + esc(p.red ? '' : (p.place || '')) + '</div>' + badge;
-  d.title = p.n;
+  d.innerHTML = cardHTML(p);
   cardEl[p.id] = d; frag.appendChild(d);
+});
+(L.marrs || []).forEach(function(m){
+  var d = document.createElement('div');
+  var txt = '';
+  if(m.ord) txt += '<span class="o">' + esc(m.ord) + '</span>';
+  if(m.date || m.place) txt += '<svg class="k" viewBox="0 0 20 12" width="20" height="12" aria-label="married"><circle cx="7" cy="6" r="4.6"/><circle cx="13" cy="6" r="4.6"/></svg>' + (m.date ? '<b>' + esc(m.date) + '</b>' : '') + (m.place ? (m.date ? ' · ' : '') + esc(m.place) : '');
+  else if(!m.ord) txt = '<svg class="k" viewBox="0 0 20 12" width="20" height="12" aria-label="married"><circle cx="7" cy="6" r="4.6"/><circle cx="13" cy="6" r="4.6"/></svg>';
+  else txt += '<svg class="k" viewBox="0 0 20 12" width="20" height="12" aria-label="married"><circle cx="7" cy="6" r="4.6"/><circle cx="13" cy="6" r="4.6"/></svg>';
+  if(m.g !== 'proven') txt += '<span class="g">' + m.g + ' marriage</span>';
+  d.className = 'mpill ' + m.g + (m.dl ? ' dl' : '') + (!m.ord && !m.date && !m.place && m.g === 'proven' ? ' dot' : '');
+  d.style.left = m.x + 'px'; d.style.top = m.y + 'px';
+  d.innerHTML = txt;
+  frag.appendChild(d);
 });
 cardsEl.appendChild(frag);
 
@@ -173,7 +235,7 @@ function fitBox(x0, y0, x1, y1, pad, maxS, dur){
 }
 function boxOf(ids){
   var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  ids.forEach(function(id){ var p = P[id]; x0 = Math.min(x0, p.x - W / 2); x1 = Math.max(x1, p.x + W / 2); y0 = Math.min(y0, p.y - H / 2); y1 = Math.max(y1, p.y + H / 2); });
+  ids.forEach(function(id){ var p = P[id], h2 = (p.h || H) / 2; x0 = Math.min(x0, p.x - W / 2); x1 = Math.max(x1, p.x + W / 2); y0 = Math.min(y0, p.y - h2); y1 = Math.max(y1, p.y + h2); });
   return [x0, y0, x1, y1];
 }
 function fitAll(dur){ var r = L.regions.map(function(r){ return r.rect; }); fitBox(Math.min.apply(0, r.map(function(b){return b[0];})), Math.min.apply(0, r.map(function(b){return b[1];})), Math.max.apply(0, r.map(function(b){return b[2];})), Math.max.apply(0, r.map(function(b){return b[3];})), 30, 1, dur); }
@@ -264,7 +326,7 @@ var ruler = $('ruler'), rulerEls = [], simonRow = L.simonRow;
 L.ruler.forEach(function(r){
   var d = document.createElement('div'); d.className = 't' + (r.row === simonRow ? ' simon' : '');
   var g = r.row - simonRow;
-  d.innerHTML = '≈' + r.year + '<small>' + (g === 0 ? 'Simon' : 'gen ' + (g > 0 ? '+' : '−') + Math.abs(g)) + '</small>';
+  d.innerHTML = (r.year - 15) + '–' + String(r.year + 14).slice(-2) + '<small>' + (g === 0 ? "Simon · Gen 0" : 'Gen ' + (g > 0 ? '+' : '−') + Math.abs(g)) + '</small>';
   ruler.appendChild(d); rulerEls.push(d);
 });
 var rl = $('rlabels'), rlEls = L.regions.map(function(r){ var d = document.createElement('div'); d.innerHTML = esc(r.short) + '<small>' + r.n + '</small>'; rl.appendChild(d); return d; });
@@ -272,7 +334,7 @@ var zPct = $('zPct'), rlW = {}, rlOrder = L.regions.map(function(r, i){ return i
 function nearShelf(){ var cy = (vh() / 2 - cam.y) / cam.s, best = 0, bd = 1e18; L.shelves.forEach(function(sh, i){ var m = (sh.box[1] + sh.box[3]) / 2, d = Math.abs(m - cy); if(d < bd){ bd = d; best = i; } }); return best; }
 function updateOverlays(){
   var s = cam.s, H0 = vh();
-  var step = s * L.rowh < 26 ? Math.ceil(26 / (s * L.rowh)) : 1;
+  var step = s * L.rowh < 34 ? Math.ceil(34 / (s * L.rowh)) : 1;
   for(var i = 0; i < rulerEls.length; i++){
     var r = L.ruler[i], y = r.y * s + cam.y, el = rulerEls[i];
     var show = y > 70 && y < H0 - 10 && ((r.row - simonRow) % step === 0) && (s > 0.12 || r.shelf === nearShelf());
@@ -306,7 +368,7 @@ function buildMini(){
   c.fillStyle = cssv('--bg2'); c.fillRect(0, 0, MW, MH);
   L.regions.forEach(function(r){ c.fillStyle = r.code === 'MAIN' ? cssv('--accent-soft') : cssv('--card'); var b = r.rect; c.globalAlpha = .9; c.fillRect((b[0] - WB[0]) * mk, (b[1] - WB[1]) * mk, (b[2] - b[0]) * mk, (b[3] - b[1]) * mk); });
   c.globalAlpha = 1;
-  T.p.forEach(function(p){ c.fillStyle = p.dir ? cssv('--accent') : cssv('--line'); c.fillRect((p.x - W / 2 - WB[0]) * mk, (p.y - H / 2 - WB[1]) * mk, Math.max(1, W * mk), Math.max(1, H * mk * 1.4)); });
+  T.p.forEach(function(p){ c.fillStyle = p.dir ? cssv('--accent') : cssv('--line'); c.fillRect((p.x - W / 2 - WB[0]) * mk, (p.y - (p.h || H) / 2 - WB[1]) * mk, Math.max(1, W * mk), Math.max(1, (p.h || H) * mk)); });
   mctx.setTransform(1, 0, 0, 1, 0, 0); drawMiniView();
 }
 function drawMiniView(){
@@ -507,7 +569,7 @@ $('bLegend').onclick = function(){ $('legend').classList.toggle('open'); };
 $('bTheme').onclick = function(){
   var t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = t; try{ localStorage.setItem('st-theme', t); }catch(e){}
-  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#141518' : '#f4f1ea';
+  document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#15161a' : '#f2ede2';
   buildMini();
 };
 
@@ -524,7 +586,7 @@ q.addEventListener('input', function(){
   hits.sort(function(a, b){ return a.nm - b.nm || (b.p.dir - a.p.dir) || a.k1.indexOf(toks[0]) - b.k1.indexOf(toks[0]); });
   var h = '';
   hits.slice(0, 30).forEach(function(r){ var p = r.p;
-    h += '<div class="r" data-id="' + p.id + '"><b>' + esc(p.n) + (p.v && !p.red ? '<span class="v">' + esc(p.v.length > 60 ? p.v.slice(0, 59) + '…' : p.v) + '</span>' : '') + '</b><small>' + esc(years(p)) + (years(p) ? ' · ' : '') + esc(CL[p.cl].short) + '</small></div>'; });
+    h += '<div class="r" data-id="' + p.id + '"><b>' + esc(p.n) + (p.v && !p.red ? '<span class="v">' + esc(p.v) + '</span>' : '') + '</b><small>' + esc(years(p)) + (years(p) ? ' · ' : '') + esc(CL[p.cl].short) + '</small></div>'; });
   if(!hits.length) h = '<div class="none">No match</div>'; else if(hits.length > 30) h += '<div class="none">+ ' + (hits.length - 30) + ' more</div>';
   res.innerHTML = h; res.style.display = 'block';
   hits.forEach(function(r){ cardEl[r.p.id].classList.add('hit'); });

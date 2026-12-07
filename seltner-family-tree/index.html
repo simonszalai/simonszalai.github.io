@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#f4f1ea">
+<meta name="theme-color" content="#f2ede2">
 <title>Szeltner · Seltner — family tree</title>
-<script>try{var t=localStorage.getItem('st-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var t=localStorage.getItem('st-theme')||'light';document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="stylesheet" href="assets/style.css">
 </head><body>
 <div id="viewport"><div id="world"><svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg><div id="cards"></div></div></div>
@@ -26,19 +26,22 @@
 <div id="results" class="glass"></div>
 <div id="legend" class="glass">
  <h5>Reading the tree</h5>
- <div class="row"><svg width="40" height="10"><path d="M2 5H38" stroke="var(--line)" stroke-width="2.5"/></svg>Proven — a record states it</div>
- <div class="row"><svg width="40" height="10"><path d="M2 5H38" stroke="var(--line-prob)" stroke-width="2.5"/></svg>Probable — strong indirect evidence</div>
- <div class="row"><svg width="40" height="10"><path d="M2 5H38" stroke="var(--line-poss)" stroke-width="2.5" stroke-dasharray="6 6"/></svg>Possible parent link</div>
- <div class="row"><svg width="40" height="14"><path d="M2 12C12 0 28 0 38 12" fill="none" stroke="var(--line-poss)" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/></svg>Hypothesis between trees (tap the ? for the reason)</div>
- <div class="row"><svg width="40" height="10"><path d="M2 5H38" stroke="var(--accent)" stroke-width="4"/></svg>Simon's direct line</div>
- <div class="row"><svg width="40" height="18"><rect x="2" y="2" width="36" height="14" rx="5" fill="var(--card)" stroke="var(--accent)" stroke-dasharray="3 3"/></svg>Candidate ancestor, identity unproven</div>
- <div class="row"><svg width="40" height="18"><rect x="16" y="3" width="3" height="12" rx="1.5" fill="var(--male)"/><rect x="23" y="3" width="3" height="12" rx="1.5" fill="var(--female)"/></svg>Man · woman</div>
- <div class="row"><svg width="40" height="18"><rect x="2" y="2" width="36" height="14" rx="5" fill="var(--priv)"/></svg>Possibly living — name only</div>
+ <div class="row"><svg width="44" height="10"><path d="M2 5H42" stroke="var(--line)" stroke-width="2.2" stroke-linecap="round"/></svg>Proven link — a record states it</div>
+ <div class="row"><svg width="44" height="10"><path d="M2 5H42" stroke="var(--line)" stroke-width="2.2" stroke-dasharray="9 6"/></svg>Probable link — strong indirect evidence</div>
+ <div class="row"><svg width="44" height="10"><path d="M3 5H42" stroke="var(--line)" stroke-width="2.8" stroke-dasharray="0.1 6.5" stroke-linecap="round"/></svg>Possible link — a lead, unproven</div>
+ <div class="row"><svg width="44" height="10"><path d="M2 5H42" stroke="var(--accent)" stroke-width="4.5" stroke-linecap="round"/></svg>Simon's direct line</div>
+ <div class="row"><svg width="44" height="22"><rect x="1" y="3" width="42" height="16" rx="5" fill="var(--frame)" stroke="var(--frame-line)"/><rect x="5" y="6" width="15" height="10" rx="2" fill="var(--card)"/><rect x="24" y="6" width="15" height="10" rx="2" fill="var(--card)"/></svg>Married couple (shared frame; ⚭ marker gives date &amp; place)</div>
+ <div class="row"><svg width="44" height="22"><rect x="1" y="6" width="12" height="10" rx="2" fill="var(--card)" stroke="var(--hair)"/><rect x="16" y="6" width="12" height="10" rx="2" fill="var(--card)" stroke="var(--hair)"/><rect x="31" y="6" width="12" height="10" rx="2" fill="var(--card)" stroke="var(--hair)"/></svg>Siblings — separate cards on the family bus</div>
+ <div class="row"><svg width="44" height="14"><path d="M2 12C12 0 32 0 42 12" fill="none" stroke="var(--xline)" stroke-width="1.6" opacity=".7"/></svg>Hypothesis across trees (faint; hover or select to highlight)</div>
+ <div class="row"><svg width="44" height="18"><rect x="2" y="2" width="40" height="14" rx="4" fill="var(--card)" stroke="var(--accent)" stroke-dasharray="3 3"/></svg>Candidate ancestor, identity unproven</div>
+ <div class="row"><svg width="44" height="18"><rect x="2" y="4" width="18" height="12" rx="2" fill="var(--card)" stroke="var(--hair)"/><rect x="5" y="3" width="12" height="2.5" rx="1" fill="var(--male)"/><rect x="24" y="4" width="18" height="12" rx="2" fill="var(--card)" stroke="var(--hair)"/><rect x="27" y="3" width="12" height="2.5" rx="1" fill="var(--female)"/></svg>Man · woman</div>
+ <div class="row"><svg width="44" height="18"><rect x="2" y="2" width="40" height="14" rx="4" fill="var(--priv)"/></svg>Possibly living — name only</div>
  <h5 style="margin-top:12px">Navigate</h5>
  <div style="line-height:1.55">Trackpad: two-finger scroll pans, pinch zooms · Mouse: drag pans, wheel zooms · <b>Shift+1</b> fit all · <b>F</b> fit selection · <b>+ / −</b> zoom · <b>/</b> search</div>
  <div id="about" style="margin-top:10px;color:var(--mute);line-height:1.45"></div>
 </div>
 <aside id="panel" class="glass"><button class="btn icon close" id="pClose" aria-label="Close">✕</button><div id="pBody"></div></aside>
+<div id="key" class="glass" aria-label="Line styles"><span><svg width="30" height="8"><path d="M1 4H29" stroke="var(--line)" stroke-width="2.2" stroke-linecap="round"/></svg>proven</span><span><svg width="30" height="8"><path d="M1 4H29" stroke="var(--line)" stroke-width="2.2" stroke-dasharray="8 5"/></svg>probable</span><span><svg width="30" height="8"><path d="M2 4H29" stroke="var(--line)" stroke-width="2.8" stroke-dasharray="0.1 6" stroke-linecap="round"/></svg>possible</span><span><svg width="30" height="8"><path d="M1 4H29" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/></svg>Simon's line</span></div>
 <div id="zoom" class="glass"><button id="zOut" aria-label="Zoom out">−</button><span id="zPct">100%</span><button id="zIn" aria-label="Zoom in">+</button></div>
 <div id="mini" class="glass"><canvas id="miniC"></canvas></div>
 <div id="tip" class="glass"></div>
