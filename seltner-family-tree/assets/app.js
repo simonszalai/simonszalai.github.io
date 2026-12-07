@@ -134,12 +134,13 @@ function cardHTML(p){
   if(ns) ft.push('<span class="sc"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>' + ns + (ns === 1 ? ' source' : ' sources') + '</span>');
   if(p.cand) ft.push('<span class="cd">candidate ancestor</span>');
   if(p.dir) ft.push('<span class="dlt">direct line</span>');
+  else if(p.sp) ft.push('<span class="dlt hyp">best-guess line</span>');
   if(ft.length) h += '<div class="ft">' + ft.join('') + '</div>';
   return h;
 }
 T.p.forEach(function(p){
   var d = document.createElement('div');
-  d.className = 'card ' + (p.sx === 'M' ? 'm' : p.sx === 'F' ? 'f' : 'u') + (p.dir ? ' dl' : '') + (p.cand ? ' cand' : '') + (p.red ? ' red' : '') + (p.fph && !p.red ? ' hasph' : '');
+  d.className = 'card ' + (p.sx === 'M' ? 'm' : p.sx === 'F' ? 'f' : 'u') + (p.dir ? ' dl' : '') + (p.cand ? ' cand' : '') + (p.sp ? ' sp' : '') + (p.tw ? ' tw-' + p.tw : '') + (p.red ? ' red' : '') + (p.fph && !p.red ? ' hasph' : '');
   var ch = p.h || H;
   d.style.left = (p.x - W / 2) + 'px'; d.style.top = (p.y - ch / 2) + 'px'; d.style.width = W + 'px';
   if(!MEASURE) d.style.minHeight = ch + 'px';
@@ -158,6 +159,19 @@ T.p.forEach(function(p){
   d.className = 'mpill ' + m.g + (m.dl ? ' dl' : '') + (!m.ord && !m.date && !m.place && m.g === 'proven' ? ' dot' : '');
   d.style.left = m.x + 'px'; d.style.top = m.y + 'px';
   d.innerHTML = txt;
+  frag.appendChild(d);
+});
+(L.idents || []).forEach(function(m){
+  var l = T.l[m.i]; if(!l) return;
+  var d = document.createElement('div');
+  d.className = 'ipill ' + m.g + (m.dl ? ' dl' : '');
+  d.style.left = m.x + 'px'; d.style.top = m.y + 'px';
+  d.innerHTML = '<b>≈</b> ' + (m.g === 'proven' ? 'same person' : m.g === 'probable' ? 'probably the same person' : 'possibly the same person');
+  d.title = l.reason;
+  d.dataset.i = m.i;
+  d.addEventListener('pointerenter', function(ev){ showTip(l.grade + ' · ' + l.reason, ev); });
+  d.addEventListener('pointerleave', hideTip);
+  (edgesOf[m.a] = edgesOf[m.a] || []); (edgesOf[m.b] = edgesOf[m.b] || []);
   frag.appendChild(d);
 });
 cardsEl.appendChild(frag);
@@ -297,7 +311,9 @@ function endPtr(e){
     vp.classList.remove('panning');
     if(!moved && downAt){
       var c = downAt.target.closest && downAt.target.closest('.card');
-      if(c) select(c.dataset.id, false);
+      var ip = downAt.target.closest && downAt.target.closest('.ipill');
+      if(ip){ clearSel(); showLink(+ip.dataset.i); }
+      else if(c) select(c.dataset.id, false);
       else if(!(downAt.target.closest && downAt.target.closest('.xm,.xhit'))) { clearSel(); }
     } else if(samples.length > 1){
       var a0 = samples[0], a1 = samples[samples.length - 1], dt = a1.t - a0.t;

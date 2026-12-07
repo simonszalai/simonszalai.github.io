@@ -70,7 +70,7 @@ body{overscroll-behavior:none}
 .e.same.hl,.e.kin.hl,.e.xl.hl{stroke:var(--accent-ink);opacity:.95}
 .xm.hl{opacity:1}
 .e.far{display:none}.e.far.hl{display:inline;stroke-dasharray:2 7;opacity:.9}
-.focus .e:not(.dl),.focus .ring,.focus .xm,.focus .frame:not(.dl),.focus .mpill:not(.dl){opacity:.15}
+.focus .e:not(.dl),.focus .ring,.focus .xm,.focus .frame:not(.dl),.focus .mpill:not(.dl),.focus .ipill:not(.dl){opacity:.15}
 .focus .card:not(.dl){opacity:.3}
 /* couple frames & marriage markers */
 .frame{fill:var(--frame);stroke:var(--frame-line);stroke-width:1.2}
@@ -109,6 +109,17 @@ body{overscroll-behavior:none}
  box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 10%,transparent),var(--shadow)}
 .card.dl::before{background:var(--accent);height:4px}
 .card.cand{border:1.5px dashed color-mix(in srgb,var(--accent) 70%,transparent)}
+.card.sp::before{background:color-mix(in srgb,var(--accent) 65%,var(--card));height:4px}
+.card.sp{background:linear-gradient(180deg,var(--card) 62%,color-mix(in srgb,var(--accent-soft) 70%,var(--card)))}
+.card .ft .dlt.hyp{color:var(--accent-ink);font-weight:600}
+.card.tw-t{border-bottom-left-radius:4px;border-bottom-right-radius:4px}
+.card.tw-b{border-top-left-radius:4px;border-top-right-radius:4px}
+.ipill{position:absolute;transform:translate(-50%,-50%);z-index:3;display:flex;align-items:center;gap:5px;height:18px;padding:0 11px 1px;border-radius:9px;background:var(--card);
+ border:1.5px solid var(--line);font-size:9.6px;letter-spacing:.07em;text-transform:uppercase;font-weight:600;color:var(--ink2);white-space:nowrap;box-shadow:var(--shadow);cursor:pointer}
+.ipill b{font-family:'Source Serif',Georgia,serif;font-size:15px;line-height:1;color:var(--accent);font-weight:600;letter-spacing:0;margin-top:-1px}
+.ipill.probable{border-style:dashed}.ipill.possible{border-style:dotted;border-width:2px}
+.ipill.dl{border-color:var(--accent)}
+.ipill:hover{box-shadow:var(--shadow-hi);color:var(--ink)}
 .card.red{background:var(--priv)}
 .card:hover{box-shadow:var(--shadow-hi);transform:translateY(-2px)}
 .card.sel{box-shadow:0 0 0 3px var(--accent),var(--shadow-hi)}
