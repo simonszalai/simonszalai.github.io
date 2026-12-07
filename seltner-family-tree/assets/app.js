@@ -103,7 +103,7 @@ cardsEl.appendChild(frag);
 // ---------------------------------------------------------------- camera
 var cam = {x:0, y:0, s:0.5}, MINS = 0.02, MAXS = 2.4;
 var DBG = window.__dbg || {};
-var dirty = false, lastApply = 0, lod = '', rasterTimer = 0, anim = null, inertia = null;
+var dirty = false, lastApply = 0, rasterTimer = 0, anim = null, inertia = null;
 function vw(){ return window.innerWidth; } function vh(){ return window.innerHeight; }
 function panelW(){ return ($('panel').classList.contains('open') && vw() > 760) ? 424 : 0; }
 function request(){ if(!dirty){ dirty = true; requestAnimationFrame(frame); } }
@@ -112,20 +112,15 @@ function frame(t){
   if(anim){ stepAnim(t); }
   if(inertia){ stepInertia(t); }
   world.style.transform = 'translate3d(' + cam.x.toFixed(2) + 'px,' + cam.y.toFixed(2) + 'px,0) scale(' + cam.s.toFixed(5) + ')';
-  if(!lod) applyLod();
   if(!DBG.noOverlay) updateOverlays();
   if(!moving){ moving = true; if(DBG.wc) world.style.willChange = 'transform'; }
   clearTimeout(rasterTimer); rasterTimer = setTimeout(settle, 160);
   if(anim || inertia) request();
 }
 var moving = false;
-function applyLod(){ // level of detail is switched only when the camera settles (no restyle while moving)
-  var nl = cam.s < 0.3 ? 'lod-far' : cam.s < 0.6 ? 'lod-mid' : 'lod-full';
-  if(nl !== lod){ if(lod) world.classList.remove(lod); world.classList.add(nl); lod = nl; }
-}
-function settle(){ // level of detail switches once the camera rests (measured: no will-change gives smoother zoom and always-crisp text)
+function settle(){ // no will-change while resting: measured smoother zoom and always-crisp text
   if(anim || inertia || ptrs.size){ rasterTimer = setTimeout(settle, 160); return; }
-  moving = false; applyLod(); world.style.willChange = 'auto';
+  moving = false; world.style.willChange = 'auto';
 }
 function zoomAt(cx, cy, factor){
   var ns = Math.max(MINS, Math.min(MAXS, cam.s * factor)); factor = ns / cam.s;
@@ -250,9 +245,6 @@ function endPtr(e){
   }
 }
 vp.addEventListener('pointerup', endPtr); vp.addEventListener('pointercancel', endPtr);
-// hover tooltip for cards at far zoom
-vp.addEventListener('pointerover', function(e){ var c = e.target.closest && e.target.closest('.card'); if(c && cam.s < 0.6 && !ptrs.size){ var p = P[c.dataset.id]; showTip(p.n + (years(p) ? ' · ' + years(p) : ''), e); } });
-vp.addEventListener('pointerout', function(e){ if(e.target.closest && e.target.closest('.card')) hideTip(); });
 window.addEventListener('keydown', function(e){
   if(e.target.tagName === 'INPUT'){ if(e.key === 'Escape'){ e.target.blur(); $('results').style.display = 'none'; } return; }
   var cx = (vw() - panelW()) / 2, cy = vh() / 2;

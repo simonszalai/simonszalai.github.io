@@ -82,15 +82,6 @@ body{overscroll-behavior:none}
 .card.sel{box-shadow:0 0 0 3px var(--accent),var(--shadow-hi)}
 .card.rel{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 40%,transparent),var(--shadow)}
 .card.hit{box-shadow:0 0 0 3px #2f9e6f,var(--shadow-hi)}
-/* level of detail */
-.lod-mid .card .yr,.lod-mid .card .pl,.lod-mid .card .bdg{display:none}
-.lod-mid .card{padding:0 14px 0 20px;display:flex;align-items:center}
-.lod-mid .card .nm{font-size:21px;line-height:1.12;width:100%;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.lod-far .card{box-shadow:none;transition:none}
-.lod-far .card>*{display:none}
-.lod-far .card::before{top:10px;bottom:10px;width:6px}
-.lod-far .rtitle,.lod-far .rsub{display:none}
-
 /* chrome */
 .glass{background:var(--glass);backdrop-filter:saturate(1.4) blur(18px);-webkit-backdrop-filter:saturate(1.4) blur(18px);border:1px solid var(--glass-line);box-shadow:0 6px 24px rgba(0,0,0,.08)}
 header{position:fixed;top:12px;left:12px;right:12px;height:52px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:0 8px 0 16px;z-index:20}
