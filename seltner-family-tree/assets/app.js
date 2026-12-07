@@ -392,7 +392,7 @@ function showPerson(id){
         h += '<div class="cite">' + esc(r.cite || [r.typ, r.date, r.src].filter(Boolean).join(' · ')) + '</div>';
         if(r.url) h += '<div style="margin-top:4px"><a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">Open source</a></div>';
         if(r.img){
-          h += '<figure data-full="' + esc(r.img) + '"><img src="' + esc(r.th || r.img) + '" alt="" loading="lazy" decoding="async"></figure>';
+          h += '<figure data-full="' + esc(recUrl(r.img)) + '"><img src="' + esc(recUrl(r.th || r.img)) + '" alt="" loading="lazy" decoding="async"></figure>';
           h += '<div class="cap">Click the image to enlarge</div>';
         }
         h += '</div>';
@@ -437,6 +437,7 @@ $('pBody').addEventListener('click', function(e){ var a = e.target.closest('a.p'
   var fig = e.target.closest('figure[data-full]');
   if(fig){ openLightbox(fig.getAttribute('data-full')); }
 });
+function recUrl(u){ return (window.TREE_PHOTOS && window.TREE_PHOTOS[u]) || u; }
 function openLightbox(src){
   var box = $('lightbox'); if(!box) return;
   var img = box.querySelector('img');
